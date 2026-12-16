@@ -1,0 +1,85 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android32": "2.2091",
+		"android64": "2.2091",
+		"mac-intel": "2.2091",
+		"mac-arm": "2.2091",
+		"ios": "2.2091"
+	},
+	"version": "v1.0.0",
+	"id": "nylunull.different_dual_icon",
+	"name": "Different Dual Icon",
+	"developer": "nylunull",
+	"description": "Give each player separate icons, colors, glow and effects.",
+	"tags": [
+		"gameplay",
+		"interface",
+		"customization"
+	],
+	"dependencies": {
+		"geode.node-ids": ">=1.25.0"
+	},
+	"incompatibilities": {
+		"weebify.separate_dual_icons": "*"
+	},
+	"resources": {
+		"sprites": [
+			"./image.png",
+			"res/*.png"
+		]
+	},
+	"links": {
+		"source": "https://github.com/nylunull/different-dual-icon"
+	},
+	"issues": {
+		"url": "https://github.com/nylunull/different-dual-icon/issues",
+		"info": "Report bugs and compatibility issues on GitHub. Include the Geometry Dash, Geode, and mod versions."
+	},
+	"settings": {
+		"icon-kit-help": {
+			"type": "info",
+			"description": "To edit a kit, open the Icon Kit and select P1 or P2. The swap button there exchanges both saved kits."
+		},
+		"kit-management": {
+			"type": "title",
+			"name": "Icon Kits"
+		},
+		"copy-p1-to-p2": {
+			"type": "button",
+			"name": "Copy P1 to P2",
+			"description": "Make a one-time copy from Player 1 to Player 2. Full Kit copies icons, colors, glow and effects. Colors Only copies the palette and glow. You will be asked before replacing the saved P2 values.",
+			"buttons": {
+				"full": "Full Kit",
+				"colors": "Colors Only"
+			}
+		},
+		"shared-appearance": {
+			"type": "title",
+			"name": "Shared Appearance"
+		},
+		"link-p2-colors": {
+			"type": "bool",
+			"default": false,
+			"name": "Match P1 Colors",
+			"description": "Use P1’s primary and secondary colors for the P2 kit. Turn this off to restore P2’s saved colors and edit them again."
+		},
+		"link-p2-glow": {
+			"type": "bool",
+			"default": false,
+			"name": "Match P1 Glow",
+			"description": "Use P1’s glow color and glow toggle for the P2 kit. Turn this off to restore P2’s saved glow."
+		},
+		"dual-mode": {
+			"type": "title",
+			"name": "Dual Mode"
+		},
+		"exitDualSwitch": {
+			"type": "bool",
+			"default": false,
+			"name": "Swap Kits on P2 Exit",
+			"description": "When Player 2 triggers a dual exit, the remaining player takes on P2's icon kit. Another exit triggered by P2 swaps the kits back. A normal restart restores the original assignment. Your saved kits stay the same."
+		}
+	}
+}

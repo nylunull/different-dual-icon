@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with Different Dual Icon.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Game, Geode, and mod versions
+      placeholder: "GD 2.2091, Geode 6.1.0, Different Dual Icon 1.0.0"
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Related mods and reproduction steps
+      description: List relevant mods and versions, then explain how to reproduce the issue.
+    validations:
+      required: true

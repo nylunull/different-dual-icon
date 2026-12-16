@@ -27,6 +27,7 @@ jobs:
           assert mod["name"] == "Different Dual Icon"
           assert mod["version"] == "v1.0.0"
           assert mod["geode"] == "6.1.0"
+          assert mod["gd"] == {"win": "2.2091", "android": "2.2091", "mac": "2.2091", "ios": "2.2091"}
           assert mod["dependencies"]["geode.node-ids"] == ">=1.25.0"
           assert mod["incompatibilities"]["weebify.separate_dual_icons"] == "*"
           assert mod["links"]["source"] == "https://github.com/nylunull/different-dual-icon"

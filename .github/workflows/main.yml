@@ -50,12 +50,6 @@ jobs:
           - name: Windows
             os: windows-latest
             target: Win64
-          - name: macOS
-            os: macos-latest
-            target: MacOS
-          - name: iOS
-            os: macos-latest
-            target: iOS
           - name: Android32
             os: ubuntu-latest
             target: Android32
@@ -75,10 +69,32 @@ jobs:
           combine: true
           target: ${{ matrix.config.target }}
 
+  build_apple:
+    name: Build (macOS + iOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build macOS mod
+        uses: geode-sdk/build-geode-mod@dce36b35e1c3d9d8af92347760b12eba3caf4004
+        with:
+          sdk: given
+          build-config: RelWithDebInfo
+          combine: true
+          target: MacOS
+      - name: Prepare iOS build
+        run: rm -rf build output
+      - name: Build iOS mod
+        uses: geode-sdk/build-geode-mod@dce36b35e1c3d9d8af92347760b12eba3caf4004
+        with:
+          sdk: given
+          build-config: RelWithDebInfo
+          combine: true
+          target: iOS
+
   package:
     name: Package builds
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [build, build_apple]
     steps:
       - uses: geode-sdk/build-geode-mod/combine@dce36b35e1c3d9d8af92347760b12eba3caf4004
         id: build

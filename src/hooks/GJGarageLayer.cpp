@@ -121,17 +121,44 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         m_fields->pageMoving = moving;
     }
 
-    void on2PToggle(CCObject* sender) {
-        bool secondPlayer = static_cast<CCNode*>(sender)->getID() == "player2-button"_spr;
+    void selectActiveKit(bool secondPlayer) {
         sdi::appearance::selectGaragePlayer(secondPlayer);
         updateKitCursors();
         updateExplodeToggle();
-        m_fields->arrow1->setVisible(!secondPlayer);
-        m_fields->arrow2->setVisible(secondPlayer);
+        if (auto arrow = m_fields->arrow1) arrow->setVisible(!secondPlayer);
+        if (auto arrow = m_fields->arrow2) arrow->setVisible(secondPlayer);
         if (auto label = m_fields->p1Label) label->setOpacity(secondPlayer ? 155 : 255);
         if (auto label = m_fields->p2Label) label->setOpacity(secondPlayer ? 255 : 155);
         updateLinkButton();
+    }
+
+    void on2PToggle(CCObject* sender) {
+        bool secondPlayer = static_cast<CCNode*>(sender)->getID() == "player2-button"_spr;
+        selectActiveKit(secondPlayer);
         if (secondPlayer) sdi::ui::offerInitialCopy();
+    }
+
+    void selectKitPreview(sdi::KitSlot slot, IconType mode) {
+        selectActiveKit(slot == sdi::KitSlot::P2);
+        auto frame = sdi::kits::frame(mode);
+        if (!frame) return;
+        if (m_iconType != mode) GJGarageLayer::selectTab(mode);
+
+        // Follow the displayed icon to its own page without selecting a new frame in the kit.
+        auto bar = m_iconSelection;
+        int tag = sdi::kits::loadEffective(slot).*frame;
+        if (m_iconType == mode && bar && bar->m_pages && !isCustomPageVisible()) {
+            for (unsigned i = 0; i < bar->m_pages->count(); ++i) {
+                auto page = typeinfo_cast<CCNode*>(bar->m_pages->objectAtIndex(i));
+                auto menu = page ? page->getChildByType<CCMenu>(0) : nullptr;
+                if (!menu || !menu->getChildByTag(tag)) continue;
+                if (visiblePage(bar) != static_cast<int>(i)) bar->goToPage(static_cast<int>(i));
+                break;
+            }
+        }
+        updateKitCursors();
+        updateLinkButton();
+        Dispatch<GJGarageLayer*>("nylunull.different_dual_icon/garage-appearance-v1").send(this);
     }
 
     IconType previewMode(bool secondPlayer) const {
@@ -166,7 +193,9 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
     void openDualTools(CCObject*) {
         auto mode = static_cast<IconType>(SDI_GET_VALUE(int64_t, "lastmode", 0));
-        sdi::ui::openDualIconTools(this, m_fields->kitHistory, mode);
+        sdi::ui::openDualIconTools(this, m_fields->kitHistory, mode, [this](auto slot, auto type) {
+            selectKitPreview(slot, type);
+        });
     }
 
     std::optional<sdi::kits::Link> selectedLink() {

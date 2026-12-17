@@ -4,6 +4,7 @@
 #include <Geode/ui/MDPopup.hpp>
 #include <Geode/ui/Scrollbar.hpp>
 #include <Geode/ui/Style.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <algorithm>
 #include <array>
 
@@ -39,7 +40,7 @@ namespace {
     }
 
     constexpr std::array copyContents{
-        "Icons, colors, glow and effects", "All nine icon modes", "Primary, secondary and glow",
+        "Icons, general and mode colors, glow and effects", "All nine icon modes", "General and per-mode colors and glow",
         "Trail, ship fire and death effects",
     };
 
@@ -180,9 +181,11 @@ namespace {
         static constexpr float resetRowHeight = 32.f;
 
         Ref<GJGarageLayer> m_garage;
+        sdi::ui::SelectGaragePreview m_selectPreview;
         sdi::kits::KitHistory* m_history = nullptr;
         SimplePlayer* m_p1 = nullptr;
         SimplePlayer* m_p2 = nullptr;
+        std::array<CCLabelBMFont*, 2> m_previewHeadings{};
         Button* m_undo = nullptr;
         ScrollLayer* m_list = nullptr;
         CCNode* m_rows = nullptr;
@@ -193,19 +196,30 @@ namespace {
         std::array<bool, 2> m_expanded{false, false};
         geode::comm::ListenerHandle m_listener;
 
+        IconType modeFor(KitSlot slot) const {
+            auto mode = slot == KitSlot::P1 ? GameManager::get()->m_playerIconType : m_p2Mode;
+            return sdi::kits::frame(mode) ? mode : IconType::Cube;
+        }
+
+        void selectPreview(KitSlot slot) {
+            auto mode = modeFor(slot);
+            bool sourceChanged = slot != m_copySource;
+            m_copySource = slot;
+            m_selectPreview(slot, mode);
+            refreshKits();
+            if (sourceChanged) rebuildList();
+        }
+
         void updatePreview(SimplePlayer* preview, KitSlot slot, IconType mode) {
             auto kit = sdi::kits::loadEffective(slot);
             auto frame = sdi::kits::frame(mode);
-            if (!frame) {
-                mode = IconType::Cube;
-                frame = &sdi::IconKit::cube;
-            }
             preview->updatePlayerFrame(kit.*frame, mode);
             auto gm = GameManager::get();
-            preview->setColor(gm->colorForIdx(kit.primary));
-            preview->setSecondColor(gm->colorForIdx(kit.secondary));
-            preview->enableCustomGlowColor(gm->colorForIdx(kit.resolvedGlowColor()));
-            preview->m_hasGlowOutline = kit.glow;
+            auto palette = sdi::kits::resolvePalette(slot, mode);
+            preview->setColor(gm->colorForIdx(palette.primary));
+            preview->setSecondColor(gm->colorForIdx(palette.secondary));
+            preview->enableCustomGlowColor(gm->colorForIdx(palette.glowColor));
+            preview->m_hasGlowOutline = palette.glow;
             preview->updateColors();
 
             auto center = preview->getParent()->getContentSize() / 2.f + CCPoint{0.f, -9.f};
@@ -222,8 +236,16 @@ namespace {
         }
 
         void refreshKits() {
-            updatePreview(m_p1, KitSlot::P1, GameManager::get()->m_playerIconType);
-            updatePreview(m_p2, KitSlot::P2, m_p2Mode);
+            updatePreview(m_p1, KitSlot::P1, modeFor(KitSlot::P1));
+            updatePreview(m_p2, KitSlot::P2, modeFor(KitSlot::P2));
+            for (size_t i = 0; i < m_previewHeadings.size(); ++i) {
+                auto slot = static_cast<KitSlot>(i);
+                bool active = slot == m_copySource;
+                auto heading = m_previewHeadings[i];
+                auto title = active ? fmt::format("{}  Active", playerName(slot)) : std::string(playerName(slot));
+                heading->setString(title.c_str());
+                heading->setColor(active ? headingColor : secondaryText());
+            }
             if (m_undo) {
                 auto enabled = !m_history->empty();
                 m_undo->setEnabled(enabled);
@@ -231,16 +253,18 @@ namespace {
             }
         }
 
-        SimplePlayer* addPreview(CCNode* strip, float x, KitSlot slot, bool active) {
+        SimplePlayer* addPreview(CCNode* strip, float x, KitSlot slot) {
             auto card = CCNode::create();
-            card->setContentSize({124.f, 58.f});
-            card->setPosition({x - 62.f, 0.f});
-            strip->addChild(card);
-            auto title = active ? fmt::format("{}  Active", playerName(slot)) : std::string(playerName(slot));
-            auto heading = label(card, title.c_str(), {62.f, 46.f}, 0.38f);
-            heading->setColor(active ? headingColor : secondaryText());
+            float width = std::min(124.f, strip->getContentWidth() / 2.f - 42.f);
+            card->setContentSize({width, 58.f});
+            card->setAnchorPoint({.5f, .5f});
+            auto heading = label(card, playerName(slot), {width / 2.f, 46.f}, 0.38f);
+            m_previewHeadings[static_cast<size_t>(slot)] = heading;
             auto preview = SimplePlayer::create(1);
             card->addChild(preview);
+            control(strip, card, {x, 29.f}, {width, 58.f},
+                slot == KitSlot::P1 ? "select-p1-preview" : "select-p2-preview",
+                [this, slot](auto) { selectPreview(slot); });
             return preview;
         }
 
@@ -309,7 +333,7 @@ namespace {
 
         void addCopyRows(float& top) {
             auto to = m_copySource == KitSlot::P1 ? KitSlot::P2 : KitSlot::P1;
-            auto hint = fmt::format("{} is active. Copy goes to {}. Select {} in the garage to reverse.",
+            auto hint = fmt::format("{} is active. Copy goes to {}. Select the {} preview to reverse.",
                 playerName(m_copySource), playerName(to), playerName(to));
             auto hintRow = addRow(top, copyHintHeight, 65);
             auto hintLabel = label(hintRow, hint.c_str(), {14.f, copyHintHeight / 2.f}, 0.33f, true);
@@ -327,7 +351,7 @@ namespace {
                 auto category = static_cast<Category>(i);
                 auto id = fmt::format("copy-category-{}", i);
                 actionButton(row, "Copy", nullptr, {width - 48.f, copyRowHeight / 2.f}, optionButtonSize, GeodeButtonSprite::Default,
-                    id.c_str(), [from = m_copySource, category](auto) { requestCopy(from, category); }, true);
+                    id.c_str(), [this, category](auto) { requestCopy(m_copySource, category); }, true);
             }
         }
 
@@ -405,7 +429,7 @@ namespace {
                     "Restore P2's saved icons, colors, glow and effects to their defaults. Active links stay enabled. You will be asked to confirm.");
                 actionButton(reset, "Reset", nullptr, {width - 48.f, centerY}, optionButtonSize,
                     GeodeButtonSprite::Delete, "reset-p2", [](auto) {
-                        ConfirmPopup::open("Reset P2?", "Restore P2's defaults", "Icons, colors, glow and effects",
+                        ConfirmPopup::open("Reset P2?", "Restore P2's defaults", "Icons, general and mode colors, glow and effects",
                             "P2's active links stay enabled.", "Reset", GeodeButtonSprite::Delete, [] {
                                 auto changed = sdi::kits::resetP2();
                                 showKitNotification(changed ? "P2 kit reset." : "P2 already uses the defaults.",
@@ -420,12 +444,14 @@ namespace {
             content->setPosition(content->getPosition());
         }
 
-        bool init(GJGarageLayer* garage, sdi::kits::KitHistory& history, IconType p2Mode) {
+        bool init(GJGarageLayer* garage, sdi::kits::KitHistory& history, IconType p2Mode,
+            sdi::ui::SelectGaragePreview selectPreview) {
             auto width = std::min(476.f, CCDirector::get()->getWinSize().width - 44.f);
             if (!ToolsPopup::init(width, 280.f)) return false;
             m_noElasticity = true;
             setTitle("Dual Icon Tools");
             m_garage = garage;
+            m_selectPreview = std::move(selectPreview);
             m_history = &history;
             m_p2Mode = p2Mode;
 
@@ -435,12 +461,20 @@ namespace {
             m_mainLayer->addChild(previewStrip);
             auto secondActive = Mod::get()->getSavedValue<bool>("2pselected", false);
             m_copySource = secondActive ? KitSlot::P2 : KitSlot::P1;
-            m_p1 = addPreview(previewStrip, stripWidth * 0.25f, KitSlot::P1, !secondActive);
-            m_p2 = addPreview(previewStrip, stripWidth * 0.75f, KitSlot::P2, secondActive);
+            m_p1 = addPreview(previewStrip, stripWidth * 0.25f, KitSlot::P1);
+            m_p2 = addPreview(previewStrip, stripWidth * 0.75f, KitSlot::P2);
             if (auto sprite = CCSprite::create("GJ_2PSwapBtn.png"_spr)) {
                 auto swap = createGeodeCircleButton(sprite, 1.f, CircleBaseSize::Medium);
                 control(m_mainLayer, swap, {width / 2.f, 209.f}, {35.f, 35.f},
                     "swap-kits", [](auto) { sdi::kits::swap(); });
+            }
+            if (auto gear = CCSprite::createWithSpriteFrameName("geode.loader/settings.png")) {
+                auto face = CircleButtonSprite::create(gear, CircleBaseColor::DarkPurple, CircleBaseSize::Medium);
+                auto settings = control(m_mainLayer, face, {width - 3.f, m_size.height - 3.f},
+                    m_closeBtn->getScaledContentSize(), "mod-settings-button", [](auto) {
+                        geode::openSettingsPopup(Mod::get(), false);
+                    });
+                settings->setZOrder(100);
             }
             addUndo();
             refreshKits();
@@ -479,9 +513,10 @@ namespace {
         }
 
     public:
-        static DualIconTools* create(GJGarageLayer* garage, sdi::kits::KitHistory& history, IconType p2Mode) {
+        static DualIconTools* create(GJGarageLayer* garage, sdi::kits::KitHistory& history, IconType p2Mode,
+            sdi::ui::SelectGaragePreview selectPreview) {
             auto popup = new DualIconTools();
-            if (popup->init(garage, history, p2Mode)) {
+            if (popup->init(garage, history, p2Mode, std::move(selectPreview))) {
                 popup->autorelease();
                 return popup;
             }
@@ -491,8 +526,9 @@ namespace {
     };
 }
 
-void sdi::ui::openDualIconTools(GJGarageLayer* garage, kits::KitHistory& history, IconType p2Mode) {
-    if (auto popup = DualIconTools::create(garage, history, p2Mode)) popup->show();
+void sdi::ui::openDualIconTools(GJGarageLayer* garage, kits::KitHistory& history, IconType p2Mode,
+    SelectGaragePreview selectPreview) {
+    if (auto popup = DualIconTools::create(garage, history, p2Mode, std::move(selectPreview))) popup->show();
 }
 
 void sdi::ui::offerInitialCopy() {

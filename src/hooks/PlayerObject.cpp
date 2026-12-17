@@ -50,6 +50,9 @@ class $modify(MyPlayerObject, PlayerObject) {
         (void)self.setHookPriority("PlayerObject::toggleRobotMode", Priority::LatePost);
         (void)self.setHookPriority("PlayerObject::toggleSpiderMode", Priority::LatePost);
         (void)self.setHookPriority("PlayerObject::copyAttributes", Priority::LatePost);
+        (void)self.setHookPriority("PlayerObject::switchedToMode", Priority::LatePost);
+        (void)self.setHookPriority("PlayerObject::updateGlowColor", Priority::LatePost);
+        (void)self.setHookPriority("PlayerObject::update", Priority::LatePost);
     }
 
     bool isPlayer2SDI() {
@@ -60,32 +63,39 @@ class $modify(MyPlayerObject, PlayerObject) {
         return gameLayer && ((gameLayer->m_player1 && !gameLayer->m_player2 && this != gameLayer->m_player1) || this == gameLayer->m_player2);
     }
 
-    std::optional<bool> animatedIconSlot() {
+    std::optional<bool> localKitSlot() {
         if (auto slot = m_fields->initializingP2) return slot;
         if (isVanillaPlayer()) return isPlayer2();
         return std::nullopt;
     }
 
     void setupStreak() {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::setupStreak();
+        auto slot = localKitSlot();
+        if (!slot) return PlayerObject::setupStreak();
         auto GM = GameManager::get();
         auto SDI = SDIHelper::get();
     
         int orgStreak = GM->getPlayerStreak();
         int orgShipFire = GM->getPlayerShipFire();
-        GM->m_playerStreak = SDI->getTrail(this->isPlayer2SDI());
-        GM->m_playerShipFire = SDI->getShipTrail(this->isPlayer2SDI());
+        GM->m_playerStreak = SDI->getTrail(*slot);
+        GM->m_playerShipFire = SDI->getShipTrail(*slot);
 
         PlayerObject::setupStreak();
 
         GM->m_playerStreak = orgStreak;
         GM->m_playerShipFire = orgShipFire;
 
-        if (SDI->dualState.kitFor(isPlayer2SDI()) == sdi::KitSlot::P2) {
+        SDI->updateNormalStreakColor(this, *slot);
+        if (SDI->dualState.kitFor(*slot) == sdi::KitSlot::P2) {
             SDI->m_p2ShipFire = this->m_shipStreak;
         } else {
             SDI->m_p1ShipFire = this->m_shipStreak;
         }
+    }
+
+    void resetPlayerIcon() {
+        PlayerObject::resetPlayerIcon();
+        if (auto slot = localKitSlot()) SDIHelper::get()->updateNormalStreakColor(this, *slot);
     }
 
     void copyAttributes(PlayerObject* source) {
@@ -98,6 +108,10 @@ class $modify(MyPlayerObject, PlayerObject) {
 
     void switchedToMode(GameObjectType type) {
         PlayerObject::switchedToMode(type);
+        auto sdi = SDIHelper::get();
+        if (auto slot = localKitSlot(); slot && (*slot || sdi->dualState.kitsSwapped())) {
+            sdi->setPlayerGlow(this, *slot);
+        }
         SDIHelper::repairGhostTrail(this);
     }
 
@@ -129,13 +143,22 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void update(float delta) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::update(delta);
-        ShipStreak orgShipStreak = this->m_shipStreakType;
-        this->m_shipStreakType = static_cast<ShipStreak>(SDIHelper::get()->getShipTrail(this->isPlayer2SDI()));
+        if (!isVanillaPlayer()) return PlayerObject::update(delta);
+        auto sdi = SDIHelper::get();
+        bool secondPlayer = isPlayer2();
+        auto originalShipStreak = m_shipStreakType;
+        m_shipStreakType = static_cast<ShipStreak>(sdi->getShipTrail(secondPlayer));
 
         PlayerObject::update(delta);
 
-        this->m_shipStreakType = orgShipStreak;
+        m_shipStreakType = originalShipStreak;
+        if (secondPlayer || sdi->dualState.kitsSwapped()) {
+            // Other update hooks can recolor the outline after GD resolves its palette.
+            auto color = GameManager::get()->colorForIdx(sdi->getGlowColor(secondPlayer));
+            for (auto glow : {m_iconGlow, m_vehicleGlow}) {
+                if (glow && glow->isVisible() && glow->getColor() != color) glow->setColor(color);
+            }
+        }
     }
 
     bool init(int player, int ship, GJBaseGameLayer* gameLayer, CCLayer* layer, bool playLayer) {
@@ -165,6 +188,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         auto secondary = GameManager::get()->colorForIdx(sdi->getColor2(isPlayer2()));
         m_originalSecondColor = m_playerColor2 = secondary;
         PlayerObject::setSecondColor(secondary);
+        sdi->updateNormalStreakColor(this, isPlayer2());
     }
 
     void updatePlayerFrame(int frame) {
@@ -260,7 +284,7 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void createRobot(int frame) {
-        auto slot = animatedIconSlot();
+        auto slot = localKitSlot();
         if (!slot) return PlayerObject::createRobot(frame);
         int target = std::clamp(SDIHelper::get()->getRobot(*slot), 1, 68);
         applyAnimatedIcon(m_robotSprite, m_robotBatchNode, IconType::Robot, target, m_isRobot,
@@ -275,7 +299,7 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void createSpider(int frame) {
-        auto slot = animatedIconSlot();
+        auto slot = localKitSlot();
         if (!slot) return PlayerObject::createSpider(frame);
         int target = std::clamp(SDIHelper::get()->getSpider(*slot), 1, 69);
         applyAnimatedIcon(m_spiderSprite, m_spiderBatchNode, IconType::Spider, target, m_isSpider,
@@ -300,8 +324,14 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void updateGlowColor() {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updateGlowColor();
-        enableCustomGlowColor(GameManager::get()->colorForIdx(SDIHelper::get()->getGlowColor(isPlayer2())));
+        auto slot = localKitSlot();
+        if (!slot) return PlayerObject::updateGlowColor();
+        auto sdi = SDIHelper::get();
+        enableCustomGlowColor(GameManager::get()->colorForIdx(sdi->getGlowColor(*slot)));
         PlayerObject::updateGlowColor();
+        // GD also sets the regular streak color while recalculating glow.
+        if (*slot || sdi->dualState.kitsSwapped()) {
+            sdi->updateNormalStreakColor(this, *slot);
+        }
     }
 };

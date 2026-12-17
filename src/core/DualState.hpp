@@ -13,6 +13,14 @@ namespace sdi {
             return m_swapped != isPlayer2 ? KitSlot::P2 : KitSlot::P1;
         }
 
+        bool kitsSwapped() const {
+            return m_swapped;
+        }
+
+        void setKitsSwapped(bool swapped) {
+            m_swapped = swapped;
+        }
+
         void reset() {
             m_swapped = false;
             allowExitSwap = true;

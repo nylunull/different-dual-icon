@@ -20,6 +20,8 @@ public:
     void setPlayerInfo(PlayerObject* player, bool isP2);
     void setPlayerAppearance(PlayerObject* player, bool isP2);
     void setPlayerColors(PlayerObject* player, bool isP2);
+    void setPlayerGlow(PlayerObject* player, bool isP2);
+    void updateNormalStreakColor(PlayerObject* player, bool isP2);
     void updateWaveTrailColor(PlayerObject* player);
     void setupNormalStreak(PlayerObject* player, bool isP2);
     void setupShipFire(PlayerObject* player, bool isP2);

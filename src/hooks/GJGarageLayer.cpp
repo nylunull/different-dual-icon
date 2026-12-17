@@ -1,9 +1,11 @@
 #include "Macros.hpp"
+#include "../compatibility/Appearance.hpp"
 #include "../compatibility/IconSave.hpp"
 #include "../compatibility/CompatibilityManager.hpp"
 #include "../core/KitStorage.hpp"
 #include "../ui/Notifications.hpp"
 #include <Geode/Geode.hpp>
+#include <Geode/loader/Dispatch.hpp>
 #include <Geode/modify/GJGarageLayer.hpp>
 
 using namespace geode::prelude;
@@ -16,6 +18,10 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
         CCSprite* m_cursor3 = nullptr;
         CCSprite* m_cursor4 = nullptr;
+        int iconPage = -1;
+        int shipFirePage = -1;
+        bool pageMoving = false;
+        bool customPageVisible = false;
         geode::comm::ListenerHandle iconPresetListener;
         geode::comm::ListenerHandle appearanceListener;
         CCLabelBMFont* p1Label = nullptr;
@@ -28,164 +34,98 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         (void)self.setHookPriority("GJGarageLayer::onSpecial", Priority::Replace);
     }
 
-    CCMenu* firstPageMenu(ListButtonBar* bar) {
-        if (!bar || !bar->m_pages || bar->m_pages->count() == 0) return nullptr;
-        auto page = typeinfo_cast<CCNode*>(bar->m_pages->objectAtIndex(0));
-        return page ? page->getChildByType<CCMenu>(0) : nullptr;
+    int visiblePage(ListButtonBar* bar) {
+        return bar && bar->m_scrollLayer ? bar->getPage() : -1;
     }
 
-    void updateExplodeToggle(bool explode) {
+    ListButtonBar* shipFireBar() {
+        return m_iconType == IconType::Special && m_iconSelection
+            ? m_iconSelection->getChildByType<ListButtonBar>(0) : nullptr;
+    }
+
+    CCMenu* visiblePageMenu(ListButtonBar* bar, int index) {
+        if (index < 0 || !bar || !bar->m_pages || static_cast<unsigned>(index) >= bar->m_pages->count()) return nullptr;
+        auto page = typeinfo_cast<CCNode*>(bar->m_pages->objectAtIndex(index));
+        return page && page->isVisible() ? page->getChildByType<CCMenu>(0) : nullptr;
+    }
+
+    sdi::KitSlot activeKit() {
+        return SDI_GET_VALUE(bool, "2pselected", false) ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
+    }
+
+    void updateExplodeToggle() {
+        if (m_iconType != IconType::DeathEffect) return;
         auto menu = m_iconSelection ? m_iconSelection->getChildByType<CCMenu>(0) : nullptr;
         if (auto toggler = menu ? menu->getChildByType<CCMenuItemToggler>(0) : nullptr) {
-            toggler->toggle(!explode);
+            toggler->toggle(!sdi::kits::read(activeKit(), sdi::kits::explode));
         }
+    }
+
+    void placeCursor(CCSprite* cursor, CCMenu* menu, int tag) {
+        if (!cursor || !cursor->getParent()) return;
+        auto item = menu && menu->isVisible() && tag > 0
+            ? menu->getChildByTag(tag) : nullptr;
+        cursor->setVisible(item && item->isVisible());
+        if (cursor->isVisible()) {
+            auto position = item->convertToWorldSpaceAR({0.f, 0.f});
+            cursor->setPosition(cursor->getParent()->convertToNodeSpace(position));
+        }
+    }
+
+    bool isCustomPageVisible() {
+        auto page = getChildByID("hiimjustin000.more_icons/icon-selection-bar");
+        return page && page->isVisible();
+    }
+
+    void updateKitCursors() {
+        if (!m_fields->m_cursor3 || !m_fields->m_cursor4) return;
+        bool special = m_iconType == IconType::Special;
+        auto fireBar = shipFireBar();
+        m_fields->iconPage = visiblePage(m_iconSelection);
+        m_fields->shipFirePage = visiblePage(fireBar);
+        m_fields->customPageVisible = isCustomPageVisible();
+        if (m_fields->customPageVisible) {
+            m_fields->m_cursor3->setVisible(false);
+            m_fields->m_cursor4->setVisible(false);
+            return;
+        }
+        auto menu = visiblePageMenu(m_iconSelection, m_fields->iconPage);
+        auto fireMenu = visiblePageMenu(fireBar, m_fields->shipFirePage);
+        auto frame = sdi::kits::frame(m_iconType);
+        auto update = [&](sdi::KitSlot slot, CCSprite* cursor, CCSprite* fireCursor) {
+            int tag = 0;
+            if (frame) tag = sdi::kits::load(slot).*frame;
+            else if (special) tag = sdi::kits::read(slot, sdi::kits::trail);
+            else if (m_iconType == IconType::DeathEffect) tag = sdi::kits::read(slot, sdi::kits::deathEffect);
+            placeCursor(cursor, menu, tag);
+            placeCursor(fireCursor, fireMenu, special ? sdi::kits::read(slot, sdi::kits::shipFire) : 0);
+        };
+        update(sdi::KitSlot::P1, m_cursor1, m_cursor2);
+        update(sdi::KitSlot::P2, m_fields->m_cursor3, m_fields->m_cursor4);
+    }
+
+    void followPageScroll(float) {
+        auto fireBar = shipFireBar();
+        auto isMoving = [](ListButtonBar* bar) {
+            return bar && bar->m_scrollLayer && bar->m_scrollLayer->m_pageMoving;
+        };
+        bool moving = isMoving(m_iconSelection) || isMoving(fireBar);
+        if (moving || m_fields->pageMoving || visiblePage(m_iconSelection) != m_fields->iconPage ||
+            visiblePage(fireBar) != m_fields->shipFirePage || isCustomPageVisible() != m_fields->customPageVisible) {
+            updateKitCursors();
+        }
+        m_fields->pageMoving = moving;
     }
 
     void on2PToggle(CCObject* sender) {
         bool secondPlayer = static_cast<CCNode*>(sender)->getID() == "player2-button"_spr;
-        SDI_SET_VALUE(bool, "2pselected", secondPlayer);
-        updateKitCursors(secondPlayer);
+        sdi::appearance::selectGaragePlayer(secondPlayer);
+        updateKitCursors();
+        updateExplodeToggle();
         m_fields->arrow1->setVisible(!secondPlayer);
         m_fields->arrow2->setVisible(secondPlayer);
         if (auto label = m_fields->p1Label) label->setOpacity(secondPlayer ? 155 : 255);
         if (auto label = m_fields->p2Label) label->setOpacity(secondPlayer ? 255 : 155);
-    }
-
-    void updateKitCursors(bool secondPlayer) {
-        auto GM = GameManager::get();
-        auto winSize = CCDirector::get()->getWinSize();
-
-        auto menu = firstPageMenu(m_iconSelection);
-        CCMenu* menu2 = nullptr;
-        if (m_iconType == IconType::Special && m_iconSelection)
-            menu2 = firstPageMenu(m_iconSelection->getChildByType<ListButtonBar>(0));
-
-        if (secondPlayer) {
-
-            int tag = 0;
-            int tag2 = 0;
-
-            switch (m_iconType) {
-                case IconType::Cube:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::cube);
-                    break;
-                case IconType::Ship:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ship);
-                    break;
-                case IconType::Ball:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ball);
-                    break;
-                case IconType::Ufo:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ufo);
-                    break;
-                case IconType::Wave:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::wave);
-                    break;
-                case IconType::Robot:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::robot);
-                    break;
-                case IconType::Spider:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::spider);
-                    break;
-                case IconType::Swing:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::swing);
-                    break;
-                case IconType::Jetpack:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::jetpack);
-                    break;
-                case IconType::Special:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::trail);
-                    tag2 = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::shipFire);
-                    break;
-                case IconType::DeathEffect:
-                    tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::deathEffect);
-                    if (SDI_GET_VALUE(bool, "2pselected", false)) {
-                        updateExplodeToggle(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::explode));
-                    }
-                    break;
-                default:
-                    break;
-            }
-
-            if (menu) {
-                if (auto child = menu->getChildByTag(tag)) {
-                    m_fields->m_cursor3->setVisible(true);
-                    m_fields->m_cursor3->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-                }
-                else m_fields->m_cursor3->setVisible(false);
-            }
-
-            if (menu2) {
-                if (auto child = menu2->getChildByTag(tag2)) {
-                    m_fields->m_cursor4->setVisible(true);
-                    m_fields->m_cursor4->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-                }
-                else m_fields->m_cursor4->setVisible(false);
-            }
-
-        } else {
-            int tag = 0;
-            int tag2 = 0;
-
-            switch (m_iconType) {
-                case IconType::Cube:
-                    tag = GM->getPlayerFrame();
-                    break;
-                case IconType::Ship:
-                    tag = GM->getPlayerShip();
-                    break;
-                case IconType::Ball:
-                    tag = GM->getPlayerBall();
-                    break;
-                case IconType::Ufo:
-                    tag = GM->getPlayerBird();
-                    break;
-                case IconType::Wave:
-                    tag = GM->getPlayerDart();
-                    break;
-                case IconType::Robot:
-                    tag = GM->getPlayerRobot();
-                    break;
-                case IconType::Spider:
-                    tag = GM->getPlayerSpider();
-                    break;
-                case IconType::Swing:
-                    tag = GM->getPlayerSwing();
-                    break;
-                case IconType::Jetpack:
-                    tag = GM->getPlayerJetpack();
-                    break;
-                case IconType::Special:
-                    tag = GM->getPlayerStreak();
-                    tag2 = GM->getPlayerShipFire();
-                    break;
-                case IconType::DeathEffect:
-                    tag = GM->getPlayerDeathEffect();
-                    if (!SDI_GET_VALUE(bool, "2pselected", false)) {
-                        updateExplodeToggle(GM->getGameVariable("0153"));
-                    }
-                    break;
-                default:
-                    break;
-            }
-
-            if (menu) {
-                if (auto child = menu->getChildByTag(tag)) {
-                    m_cursor1->setVisible(true);
-                    m_cursor1->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-                }
-                else m_cursor1->setVisible(false);
-            }
-
-            if (menu2) {
-                if (auto child = menu2->getChildByTag(tag2)) {
-                    m_cursor2->setVisible(true);
-                    m_cursor2->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-                }
-                else m_cursor2->setVisible(false);
-            }
-
-        }
     }
 
     void refreshKitPreview(bool secondPlayer) {
@@ -203,7 +143,6 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         preview->enableCustomGlowColor(gm->colorForIdx(current.resolvedGlowColor()));
         preview->m_hasGlowOutline = current.glow;
         preview->updateColors();
-        updateKitCursors(secondPlayer);
     }
 
     void swap2PKit(CCObject* sender) {
@@ -214,19 +153,24 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
         refreshKitPreview(false);
         refreshKitPreview(true);
+        updateKitCursors();
+        updateExplodeToggle();
         showKitNotification("P1 and P2 kits swapped!", NotificationIcon::Success);
+        sdi::appearance::queueUpdate();
+        Dispatch<GJGarageLayer*>("nylunull.different_dual_icon/garage-appearance-v1").send(this);
     }
 
     void onSpecial(CCObject* sender) {
-        if (SDI_GET_VALUE(bool, "2pselected", false)) {
+        if (activeKit() == sdi::KitSlot::P2) {
             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::explode, static_cast<CCMenuItemToggler*>(sender)->isOn());
         } else {
             GJGarageLayer::onSpecial(sender);
         }
+        sdi::appearance::queueUpdate();
     }
 
     bool init() {
-        SDI_SET_VALUE(bool, "2pselected", false);
+        sdi::appearance::selectGaragePlayer(false);
         if (!GJGarageLayer::init()) return false;
         if (!m_cursor1 || !m_cursor2 || !m_playerObject) return true;
 
@@ -423,6 +367,8 @@ class $modify(MyGarageLayer, GJGarageLayer) {
                 m_fields->iconPresetListener = sdi::IconPresetApplied{}.listen([this] {
                     refreshKitPreview(false);
                     refreshKitPreview(true);
+                    updateKitCursors();
+                    updateExplodeToggle();
                 });
             } else {
                 static bool warnedAboutIconSave = false;
@@ -434,86 +380,20 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         }
 
 
+        updateKitCursors();
+        updateExplodeToggle();
+        schedule(schedule_selector(MyGarageLayer::followPageScroll));
         return true;
     }
 
-    void setupPage(int p1, IconType p2) {
-        GJGarageLayer::setupPage(p1, p2);
-        if (!m_fields->m_cursor3 || !m_fields->m_cursor4) return;
-
-        auto winSize = CCDirector::get()->getWinSize();
-        auto menu = firstPageMenu(m_iconSelection);
-        CCMenu* menu2 = nullptr;
-        if (m_iconType == IconType::Special && m_iconSelection) {
-            menu2 = firstPageMenu(m_iconSelection->getChildByType<ListButtonBar>(0));
-        }
-
-        int tag = 0;
-        int tag2 = 0;
-
-        switch (m_iconType) {
-            case IconType::Cube:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::cube);
-                break;
-            case IconType::Ship:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ship);
-                break;
-            case IconType::Ball:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ball);
-                break;
-            case IconType::Ufo:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ufo);
-                break;
-            case IconType::Wave:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::wave);
-                break;
-            case IconType::Robot:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::robot);
-                break;
-            case IconType::Spider:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::spider);
-                break;
-            case IconType::Swing:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::swing);
-                break;
-            case IconType::Jetpack:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::jetpack);
-                break;
-            case IconType::Special:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::trail);
-                tag2 = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::shipFire);
-                break;
-            case IconType::DeathEffect:
-                tag = sdi::kits::read(sdi::KitSlot::P2, sdi::kits::deathEffect);
-                updateExplodeToggle(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::explode));
-                break;
-            default:
-                break;
-        }
-
-        if (menu) {
-            if (auto child = menu->getChildByTag(tag)) {
-                m_fields->m_cursor3->setVisible(true);
-                m_fields->m_cursor3->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-            } else {
-                m_fields->m_cursor3->setVisible(false);
-            }
-        } else {
-            m_fields->m_cursor3->setVisible(false);
-        }
-        if (menu2) {
-            if (auto child = menu2->getChildByTag(tag2)) {
-                m_fields->m_cursor4->setVisible(true);
-                m_fields->m_cursor4->setPosition({child->getPositionX() + winSize.width/2, child->getPositionY() + winSize.height/2});
-            } else {
-                m_fields->m_cursor4->setVisible(false);
-            }
-        } else {
-            m_fields->m_cursor4->setVisible(false);
-        }
+    void setupPage(int page, IconType type) {
+        GJGarageLayer::setupPage(page, type);
+        updateKitCursors();
+        updateExplodeToggle();
     }
 
     void onSelect(CCObject* sender) {
+        sdi::appearance::queueUpdate();
         if (!m_fields->player2 || !m_fields->m_cursor3 || !m_fields->m_cursor4) {
             return GJGarageLayer::onSelect(sender);
         }
@@ -524,21 +404,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (m_iconType == IconType::Special)
             isUnlocked = true;
 
-        // same death effect cuz not working rn :(
-        if (
-            SDI_GET_VALUE(bool, "2pselected", false)
-            && isUnlocked
-            // && m_fields->type != IconType::DeathEffect
-        ) {
-            auto winSize = CCDirector::get()->getWinSize();
-            bool isShipTrail = false;
-
-
-            if (static_cast<int>(m_iconType) < 10) {
-                m_fields->player2->updatePlayerFrame(n, m_iconType);
-                m_fields->player2->updateColors();
-            }
-
+        if (activeKit() == sdi::KitSlot::P2 && isUnlocked) {
             switch (m_iconType) {
                 case IconType::Cube:
                     if (SDI_GET_VALUE(int64_t, "lasttype", 0) != 0 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::cube) != n) {
@@ -652,7 +518,6 @@ class $modify(MyGarageLayer, GJGarageLayer) {
                         if (GM->isIconUnlocked(n, IconType::ShipFire) && (SDI_GET_VALUE(int64_t, "lasttype", 0) != 101 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::shipFire) != n)) {
                             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::shipFire, n);
                             SDI_SET_VALUE(int64_t, "lasttype", 101);
-                            isShipTrail = true;
                         } else {
                             GJGarageLayer::showUnlockPopup(n, UnlockType::ShipFire);
                             return;
@@ -673,19 +538,15 @@ class $modify(MyGarageLayer, GJGarageLayer) {
                     break;
             }
 
-            if (static_cast<int>(m_iconType) < 10) {
+            if (sdi::kits::frame(m_iconType)) {
                 m_fields->player2->updatePlayerFrame(n, m_iconType);
                 m_fields->player2->updateColors();
             }
 
-            auto cursor = isShipTrail ? m_fields->m_cursor4 : m_fields->m_cursor3;
-
-            cursor->setPosition({static_cast<CCNode*>(sender)->getPositionX() + winSize.width/2, static_cast<CCNode*>(sender)->getPositionY() + winSize.height/2});
-            cursor->setVisible(true);
-
         } else {
             GJGarageLayer::onSelect(sender);
         }
+        updateKitCursors();
     }
 
     void updatePlayerColors() {

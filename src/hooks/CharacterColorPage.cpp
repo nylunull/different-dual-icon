@@ -1,4 +1,5 @@
 #include "Macros.hpp"
+#include "../compatibility/Appearance.hpp"
 #include "../core/KitStorage.hpp"
 #include "../ui/Notifications.hpp"
 #include <Geode/Geode.hpp>
@@ -155,6 +156,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         } else {
             CharacterColorPage::onPlayerColor(sender);
         }
+        sdi::appearance::queueUpdate();
     }
 
     void toggleGlow(CCObject* sender) {
@@ -164,6 +166,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         } else {
             CharacterColorPage::toggleGlow(sender);
         }
+        sdi::appearance::queueUpdate();
     }
 
     void updateIconColors() {

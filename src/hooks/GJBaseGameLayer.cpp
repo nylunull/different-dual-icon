@@ -1,4 +1,5 @@
 #include "Macros.hpp"
+#include "../compatibility/Appearance.hpp"
 #include "../SDIHelper.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
@@ -51,7 +52,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
 
     void resetPlayer() {
         if (!this->m_isPracticeMode) {
-            SDIHelper::get()->dualState.reset();
+            SDIHelper::get()->dualState.setKitsSwapped(false);
         }
         GJBaseGameLayer::resetPlayer();
         auto sdi = SDIHelper::get();
@@ -62,6 +63,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         restoreDualEffects();
         SDIHelper::repairGhostTrail(m_player1);
         if (m_gameState.m_isDualMode) SDIHelper::repairGhostTrail(m_player2);
+        sdi::appearance::queueUpdate();
     }
 
     bool init() {
@@ -71,6 +73,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         sdi->m_p2ShipFire = nullptr;
         m_fields->deathEffect = sdi->getDeathEffect(true);
         sdi->loadDeathTextures(m_fields->deathEffect);
+        sdi::appearance::queueUpdate();
         return GJBaseGameLayer::init();
     }
 
@@ -80,6 +83,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         sdi->dualState.reset();
         sdi->m_p1ShipFire = nullptr;
         sdi->m_p2ShipFire = nullptr;
+        sdi::appearance::queueUpdate();
     }
 
     void toggleDualMode(GameObject* object, bool dual, PlayerObject* player, bool noEffects) {
@@ -111,6 +115,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
             sdi->setPlayerInfo(m_player2, true);
         }
         SDIHelper::repairGhostTrail(m_player1);
+        sdi::appearance::queueUpdate();
     }
 
     void playExitDualEffect(PlayerObject* player) {

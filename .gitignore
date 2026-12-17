@@ -64,3 +64,6 @@ fixture-*.cpp
 
 # clangd
 .cache/
+
+# Local development notes
+/dev/

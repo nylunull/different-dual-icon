@@ -63,6 +63,14 @@ void SDIHelper::setPlayerColors(PlayerObject* player, bool isP2) {
     player->setSecondColor(secondary);
 }
 
+void SDIHelper::updateNormalStreakColor(PlayerObject* player, bool isP2) {
+    auto trail = player->m_regularTrail;
+    if (!trail || player->m_disableStreakTint) return;
+    auto color = GameManager::get()->colorForIdx(getColor2(isP2));
+    // Existing segments retain the color they were drawn with.
+    if (trail->getColor() != color) trail->setColor(color);
+}
+
 void SDIHelper::updateWaveTrailColor(PlayerObject* player) {
     if (player->m_waveTrail && player->isVanillaPlayer()) {
         bool isP2 = player->isPlayer2();
@@ -79,7 +87,6 @@ void SDIHelper::updateWaveTrailColor(PlayerObject* player) {
 
 void SDIHelper::setPlayerAppearance(PlayerObject* player, bool isP2) {
     if (!player || !player->isVanillaPlayer()) return;
-    auto GM = GameManager::get();
 
     bool useDefaultMini = usesDefaultMiniIcon(player);
     if (player->m_isShip) {
@@ -109,8 +116,12 @@ void SDIHelper::setPlayerAppearance(PlayerObject* player, bool isP2) {
         player->updatePlayerFrame(getCube(isP2));
     }
     setPlayerColors(player, isP2);
-    player->m_hasGlow = this->getGlow(isP2);
-    player->enableCustomGlowColor(GM->colorForIdx(this->getGlowColor(isP2)));
+    setPlayerGlow(player, isP2);
+}
+
+void SDIHelper::setPlayerGlow(PlayerObject* player, bool isP2) {
+    player->m_hasGlow = getGlow(isP2);
+    player->enableCustomGlowColor(GameManager::get()->colorForIdx(getGlowColor(isP2)));
     player->updatePlayerGlow();
     player->updateGlowColor();
 }
@@ -118,6 +129,13 @@ void SDIHelper::setPlayerAppearance(PlayerObject* player, bool isP2) {
 void SDIHelper::setupNormalStreak(PlayerObject* player, bool isP2) {
     auto trail = player->m_regularTrail;
     if (!trail) return;
+    int id = getTrail(isP2);
+    if (player->m_playerStreak == id) {
+        updateNormalStreakColor(player, isP2);
+        return;
+    }
+    bool wasDrawing = trail->m_bStroke;
+    auto blend = trail->getBlendFunc();
 
     player->m_disableStreakTint = false;
     player->m_streakStrokeWidth = 10.0;
@@ -125,7 +143,7 @@ void SDIHelper::setupNormalStreak(PlayerObject* player, bool isP2) {
 
     float streakFade = 0.3;
     float streakStroke = 10.0;
-    switch (this->getTrail(isP2)) {
+    switch (id) {
         case 2:
         case 7:
             streakStroke = 14.0;
@@ -154,20 +172,19 @@ void SDIHelper::setupNormalStreak(PlayerObject* player, bool isP2) {
             break;
     }
     
-    player->m_playerStreak = this->getTrail(isP2);
-    trail->initWithFade(streakFade, 5.0, streakStroke, ccc3(255, 255, 255), CCString::createWithFormat("streak_%02d_001.png", this->getTrail(isP2))->getCString());
+    player->m_playerStreak = id;
+    auto color = player->m_disableStreakTint
+        ? ccc3(255, 255, 255) : GameManager::get()->colorForIdx(getColor2(isP2));
+    trail->initWithFade(streakFade, 5.0, streakStroke, color,
+        CCString::createWithFormat("streak_%02d_001.png", id)->getCString());
     trail->m_bRepeatMode = false;
-    if (this->getTrail(isP2) == 6) {
+    if (id == 6) {
         trail->enableRepeatMode(0.1);
     }
     trail->m_fMaxSeg = 50.0;
-    trail->setBlendFunc({GL_SRC_ALPHA, GL_ONE});
-    if (!player->m_disableStreakTint) {
-        trail->tintWithColor(player->getSecondColor());
-    }
-    if (!player->m_alwaysShowStreak) {
-        trail->stopStroke();
-    }
+    trail->setBlendFunc(blend);
+    if (wasDrawing) trail->resumeStroke();
+    else trail->stopStroke();
 }
 
 void SDIHelper::setupShipFire(PlayerObject* player, bool isP2) {

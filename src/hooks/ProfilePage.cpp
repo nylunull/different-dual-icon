@@ -1,6 +1,6 @@
-#include "Macros.hpp"
 #include "../core/KitStorage.hpp"
 #include <Geode/Geode.hpp>
+#include <Geode/loader/Dispatch.hpp>
 #include <Geode/modify/ProfilePage.hpp>
 
 using namespace geode::prelude;
@@ -10,6 +10,7 @@ class $modify(MyProfilePage, ProfilePage) {
         WeakRef<CCNode> leftMenu;
         float leftMenuHeight = 0.f;
         float leftMenuPositionY = 0.f;
+        bool secondPlayer = false;
     };
 
     static void onModify(auto& self) {
@@ -56,9 +57,10 @@ class $modify(MyProfilePage, ProfilePage) {
         auto menu = m_mainLayer ? m_mainLayer->getChildByID("player-menu") : nullptr;
         if (!toggler || !leftMenu || toggler->getParent() != leftMenu || !menu) return;
 
-        bool secondPlayer = !toggler->isOn();
-        SDI_SET_VALUE(bool, "2pselected", secondPlayer);
-        updateIcons(menu, secondPlayer);
+        m_fields->secondPlayer = !toggler->isOn();
+        updateIcons(menu, m_fields->secondPlayer);
+        Dispatch<ProfilePage*, bool>("nylunull.different_dual_icon/profile-appearance-v1")
+            .send(this, m_fields->secondPlayer);
     }
 
     void loadPageFromUserInfo(GJUserScore* score) {
@@ -66,14 +68,11 @@ class $modify(MyProfilePage, ProfilePage) {
 
         if (!m_ownProfile || !m_mainLayer) return;
         auto players = m_mainLayer->getChildByID("player-menu");
-        if (players) {
-            SDI_SET_VALUE(bool, "2pselected", false);
-            updateIcons(players, false);
-        }
+        if (players) updateIcons(players, m_fields->secondPlayer);
 
         auto menu = m_mainLayer->getChildByID("left-menu");
         if (!menu) return;
-        auto toggler = typeinfo_cast<CCMenuItemToggler*>(menu->getChildByID("2p-toggler"));
+        auto toggler = typeinfo_cast<CCMenuItemToggler*>(menu->getChildByID("2p-toggler"_spr));
         if (!players && !toggler) return;
 
         auto previousMenu = m_fields->leftMenu.lock();
@@ -87,8 +86,9 @@ class $modify(MyProfilePage, ProfilePage) {
         menu->setPositionY(m_fields->leftMenuPositionY - originalHeight / 2.f);
 
         if (toggler) {
-            toggler->toggle(false);
+            toggler->toggle(m_fields->secondPlayer);
             toggler->setEnabled(players != nullptr);
+            menu->updateLayout();
             return;
         }
         if (!players) return;
@@ -99,6 +99,7 @@ class $modify(MyProfilePage, ProfilePage) {
         on->setScale(0.7f);
         auto newToggler = CCMenuItemToggler::create(off, on, this, menu_selector(MyProfilePage::on2PToggle));
         newToggler->setID("2p-toggler"_spr);
+        newToggler->toggle(m_fields->secondPlayer);
         menu->addChild(newToggler);
         menu->updateLayout();
     }

@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.0.0",
+	"version": "v1.0.2",
 	"id": "nylunull.different_dual_icon",
 	"name": "Different Dual Icon",
 	"developer": "nylunull",
-	"description": "Give each player separate icons, colors, glow and effects.",
+	"description": "Separate icons and effects for both players.",
 	"tags": [
 		"gameplay",
 		"interface",
@@ -21,6 +21,9 @@
 	},
 	"incompatibilities": {
 		"weebify.separate_dual_icons": "*"
+	},
+	"api": {
+		"include": ["include/DifferentDualIcon.hpp"]
 	},
 	"resources": {
 		"sprites": [

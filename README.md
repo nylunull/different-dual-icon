@@ -28,7 +28,42 @@ Under **Dual Mode** in the mod settings, turn on **Swap Kits on P2 Exit** to let
 - **Icon Save 1.1.3** can store and restore both kits in one preset. Presets without paired data still apply to P1.
 - **Custom Wave Trail** controls the trail for each player with a fixed color or RGB override enabled. Without an override, the trail follows the player's kit and Geometry Dash's **Switch Wave Trail Color** option.
 
-The compatibility checks for this port include **Globed 2.3.1**, **Mega Hack 9.3.0**, and **Icon Gradients 1.3.13**, including the combination with **More Icons**. Record the exact game, Geode and mod versions when reporting a conflict.
+The Windows compatibility checks for this port covered **Globed 2.3.1**, **Mega Hack 9.3.0**, **Icon Save 1.1.3**, and **Custom Wave Trail**.
+
+- **Icon Gradients 1.3.13** was verified with a local patch in its editor and in gameplay. The official version needs to recognize `nylunull.different_dual_icon` and read P2's effective kit.
+- **More Icons 3.0.2** needs to recognize the fork when reading and writing the dual selection. Testing it alongside Icon Gradients reproduced cursor and rendering conflicts.
+- The reviewed **Chroma Icons 4.7.0** build targets Geometry Dash 2.2081 and looks for the original mod ID. Integration requires a build for 2.2091 that recognizes the fork.
+
+Record the exact game, Geode and mod versions when reporting a conflict.
+
+## Read-only appearance API
+
+The Geode package includes [`DifferentDualIcon.hpp`](include/DifferentDualIcon.hpp). Declare `nylunull.different_dual_icon` as a Geode dependency and build against a package that includes this header. An optional dependency lets the consumer load by itself. [Geode dependency guide](https://github.com/geode-sdk/docs/blob/main/mods/dependencies.md)
+
+```cpp
+#include <Geode/loader/Log.hpp>
+#include <nylunull.different_dual_icon/DifferentDualIcon.hpp>
+
+namespace ddi = different_dual_icon::v1;
+
+// Store the returned handle for as long as the receiving object lives.
+geode::ListenerHandle observeAppearance() {
+    if (auto state = ddi::readAppearance()) {
+        auto const& selectedKit = state->kitFor(state->garageSelection);
+        geode::log::debug("Garage selection cube: {}", selectedKit.cube);
+    }
+
+    return ddi::appearanceChanged().listen([](ddi::Appearance const& state) {
+        auto const& p1InGame = state.gameplayKitFor(ddi::Player::P1);
+        geode::log::debug("P1 cube in game: {}", p1InGame.cube);
+    });
+}
+```
+
+- `p1` and `p2` expose the effective kits after palette and glow links are applied. Each kit contains the nine icon IDs, three palette indices, glow state, trail, ship fire, death effect, and the death explosion flag.
+- `garageSelection` is the last player selected in the garage. Opening the garage selects P1. `p1Assignment` and `p2Assignment` map the local gameplay players to their kits, including an active swap after exiting dual. `dualActive` reports whether both local players are currently in dual mode.
+- Read and subscribe on the game thread. Changes from garage actions, presets, linking settings, and dual transitions are published together after the action completes. Repeated snapshots are suppressed. Each successful read returns a copy of the latest published snapshot. An empty result means the API is unavailable or has yet to publish its first snapshot. Copy a snapshot received by the listener if you need it after the callback.
+- The API reports kit settings and assignments. Level effects and visual overrides from other mods are outside the snapshot.
 
 ## Build from source
 

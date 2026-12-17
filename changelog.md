@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.1.2
+
+- Make kit options white, separate Danger Zone visually, and remove reset icons from its buttons.
+
+## v1.1.1
+
+- Use the selected player as the copy source in Dual Icon Tools and show the copy direction.
+- Move P2 reset into a Danger Zone and enlarge the kit swap button.
+
+## v1.1.0
+
+- Open Dual Icon Tools from the garage to preview both kits, copy in either direction by category, swap kits or reset P2.
+- Undo successive kit operations and Icon Save presets during the current garage visit.
+- Link P2's icons, primary color, secondary color, glow and effects independently, with an option to invert linked colors.
+- Offer a one-time copy from P1 when setting up P2 for the first time.
+
 ## v1.0.2
 
 - Keep P2's glow on its own palette after mode changes and color new Trail 6 segments with the effective secondary color.

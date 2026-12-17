@@ -18,12 +18,15 @@ The credits below are attributed to the original Separate Dual Icons mod. We rec
 
 1. Open the **Icon Kit** and select the **P1** or **P2** preview.
 2. Choose that player's icons and effects. Open the color picker to edit their palette and glow.
-3. Use the green swap button to exchange both saved kits.
+3. Open **Dual Icon Tools** to preview the kits, copy in either direction or swap them with the circular button between the previews. Tap the arrow in the upper-right corner repeatedly to step back through copies, swaps, resets and Icon Save presets from this visit to the garage.
+
+## Dual Icon Tools
+
+- Copy a full kit or selected categories in either direction. Copies replace the destination's saved values after confirmation.
+- Under **Shared Appearance**, link P2's icons, primary color, secondary color, glow or effects separately. **Invert Linked Colors** switches the P1 source for each linked color. Tap a chain in the P2 selector to restore its saved choice.
 
 ## Mod settings
 
-- **Copy P1 to P2** makes a one-time copy. Choose **Full Kit** for icons and effects or **Colors Only** for the palette and glow.
-- **Match P1 Colors** links the primary and secondary colors. **Match P1 Glow** links the glow color and toggle separately. Turn a link off to use P2's saved choices again.
 - **Swap Kits on P2 Exit** temporarily swaps the active kits when P2 triggers a dual exit. Another exit triggered by P2 swaps them back. Starting a new normal attempt restores the original assignment.
 
 ## Compatibility

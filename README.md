@@ -20,8 +20,8 @@ Under **Dual Mode** in the mod settings, turn on **Swap Kits on P2 Exit** to let
 
 ## Mod settings
 
-- **Icon Kits** includes **Copy P1 to P2**. Use **Full Kit** to copy all saved customization, or **Colors Only** to copy the palette and glow. Both actions ask before replacing saved P2 values.
-- **Shared Appearance** lets you link P2 colors and glow to P1 independently. Disabling a link returns P2 to its saved values.
+- Open **Dual Icon Tools** in the garage to copy kit categories between players. Each copy asks for confirmation before replacing saved values.
+- In **Shared Appearance**, link P2 icons, colors, glow and effects to P1 independently. Disabling a link returns P2 to its saved values. Information buttons explain each option.
 
 ## Compatibility
 

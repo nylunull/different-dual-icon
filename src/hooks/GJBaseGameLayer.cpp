@@ -137,29 +137,19 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         auto children = getChildren();
         if (!children) return;
 
-        IconType type = IconType::Cube;
+        auto palette = sdi->playerPalette(player, isP2);
+        auto type = SDIHelper::playerMode(player);
         int frame = sdi->getCube(isP2);
-        if (player->m_isShip) {
-            type = player->m_isPlatformer ? IconType::Jetpack : IconType::Ship;
-            frame = player->m_isPlatformer ? sdi->getJetpack(isP2) : sdi->getShip(isP2);
-        } else if (player->m_isBall) {
-            type = IconType::Ball;
-            frame = sdi->getBall(isP2);
-        } else if (player->m_isBird) {
-            type = IconType::Ufo;
-            frame = sdi->getUFO(isP2);
-        } else if (player->m_isDart) {
-            type = IconType::Wave;
-            frame = sdi->getWave(isP2);
-        } else if (player->m_isRobot) {
-            type = IconType::Robot;
-            frame = sdi->getRobot(isP2);
-        } else if (player->m_isSpider) {
-            type = IconType::Spider;
-            frame = sdi->getSpider(isP2);
-        } else if (player->m_isSwing) {
-            type = IconType::Swing;
-            frame = sdi->getSwing(isP2);
+        switch (type) {
+            case IconType::Ship: frame = sdi->getShip(isP2); break;
+            case IconType::Jetpack: frame = sdi->getJetpack(isP2); break;
+            case IconType::Ball: frame = sdi->getBall(isP2); break;
+            case IconType::Ufo: frame = sdi->getUFO(isP2); break;
+            case IconType::Wave: frame = sdi->getWave(isP2); break;
+            case IconType::Robot: frame = sdi->getRobot(isP2); break;
+            case IconType::Spider: frame = sdi->getSpider(isP2); break;
+            case IconType::Swing: frame = sdi->getSwing(isP2); break;
+            default: break;
         }
 
         for (auto node : CCArrayExt<CCNode*>(children)) {
@@ -168,10 +158,10 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
                 bool nativeMiniFrame = SDIHelper::usesDefaultMiniIcon(player) &&
                     (type == IconType::Cube || type == IconType::Ball || type == IconType::Ufo);
                 if (!nativeMiniFrame) icon->updatePlayerFrame(frame, type);
-                icon->setColor(player->m_playerColor1);
-                icon->setSecondColor(player->m_playerColor2);
-                icon->m_hasGlowOutline = sdi->getGlow(isP2);
-                icon->enableCustomGlowColor(GameManager::get()->colorForIdx(sdi->getGlowColor(isP2)));
+                icon->setColor(GameManager::get()->colorForIdx(palette.primary));
+                icon->setSecondColor(GameManager::get()->colorForIdx(palette.secondary));
+                icon->m_hasGlowOutline = palette.glow;
+                icon->enableCustomGlowColor(GameManager::get()->colorForIdx(palette.glowColor));
                 icon->updateColors();
             }
         }

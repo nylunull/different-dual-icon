@@ -55,10 +55,14 @@ void SDIHelper::setPlayerInfo(PlayerObject* player, bool isP2) {
 void SDIHelper::setPlayerColors(PlayerObject* player, bool isP2) {
     if (!player || !player->isVanillaPlayer()) return;
     auto gm = GameManager::get();
-    auto primary = gm->colorForIdx(getColor1(isP2));
-    auto secondary = gm->colorForIdx(getColor2(isP2));
-    player->m_originalMainColor = player->m_playerColor1 = primary;
-    player->m_originalSecondColor = player->m_playerColor2 = secondary;
+    auto palette = playerPalette(player, isP2);
+    auto primary = gm->colorForIdx(palette.primary);
+    auto secondary = gm->colorForIdx(palette.secondary);
+    player->m_originalMainColor = primary;
+    player->m_originalSecondColor = secondary;
+    if (sdi::kits::modeColorsEnabled() && player->m_isDashing) return;
+    player->m_playerColor1 = primary;
+    player->m_playerColor2 = secondary;
     player->setColor(primary);
     player->setSecondColor(secondary);
 }
@@ -66,7 +70,7 @@ void SDIHelper::setPlayerColors(PlayerObject* player, bool isP2) {
 void SDIHelper::updateNormalStreakColor(PlayerObject* player, bool isP2) {
     auto trail = player->m_regularTrail;
     if (!trail || player->m_disableStreakTint) return;
-    auto color = GameManager::get()->colorForIdx(getColor2(isP2));
+    auto color = GameManager::get()->colorForIdx(playerPalette(player, isP2).secondary);
     // Existing segments retain the color they were drawn with.
     if (trail->getColor() != color) trail->setColor(color);
 }
@@ -80,7 +84,8 @@ void SDIHelper::updateWaveTrailColor(PlayerObject* player) {
         auto gm = GameManager::get();
         // GD uses the primary color by default and the secondary color when switched.
         bool useSecondary = gm->getGameVariable("0096");
-        auto color = gm->colorForIdx(useSecondary ? getColor2(isP2) : getColor1(isP2));
+        auto palette = sdi::kits::resolvePalette(dualState.kitFor(isP2), IconType::Wave);
+        auto color = gm->colorForIdx(useSecondary ? palette.secondary : palette.primary);
         if (player->m_waveTrail->getColor() != color) player->m_waveTrail->setColor(color);
     }
 }
@@ -120,8 +125,10 @@ void SDIHelper::setPlayerAppearance(PlayerObject* player, bool isP2) {
 }
 
 void SDIHelper::setPlayerGlow(PlayerObject* player, bool isP2) {
-    player->m_hasGlow = getGlow(isP2);
-    player->enableCustomGlowColor(GameManager::get()->colorForIdx(getGlowColor(isP2)));
+    auto palette = playerPalette(player, isP2);
+    if (sdi::kits::modeColorsEnabled() && player->m_isDashing) return;
+    player->m_hasGlow = palette.glow;
+    player->enableCustomGlowColor(GameManager::get()->colorForIdx(palette.glowColor));
     player->updatePlayerGlow();
     player->updateGlowColor();
 }
@@ -174,7 +181,7 @@ void SDIHelper::setupNormalStreak(PlayerObject* player, bool isP2) {
     
     player->m_playerStreak = id;
     auto color = player->m_disableStreakTint
-        ? ccc3(255, 255, 255) : GameManager::get()->colorForIdx(getColor2(isP2));
+        ? ccc3(255, 255, 255) : GameManager::get()->colorForIdx(playerPalette(player, isP2).secondary);
     trail->initWithFade(streakFade, 5.0, streakStroke, color,
         CCString::createWithFormat("streak_%02d_001.png", id)->getCString());
     trail->m_bRepeatMode = false;
@@ -285,20 +292,19 @@ bool SDIHelper::getDeathExplode(bool isP2) {
     return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::explode);
 }
 
-int SDIHelper::getColor1(bool isP2) {
-    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::primary);
+IconType SDIHelper::playerMode(PlayerObject const* player) {
+    if (player->m_isShip) return player->m_isPlatformer ? IconType::Jetpack : IconType::Ship;
+    if (player->m_isBall) return IconType::Ball;
+    if (player->m_isBird) return IconType::Ufo;
+    if (player->m_isDart) return IconType::Wave;
+    if (player->m_isRobot) return IconType::Robot;
+    if (player->m_isSpider) return IconType::Spider;
+    if (player->m_isSwing) return IconType::Swing;
+    return IconType::Cube;
 }
 
-int SDIHelper::getColor2(bool isP2) {
-    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::secondary);
-}
-
-bool SDIHelper::getGlow(bool isP2) {
-    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::glow);
-}
-
-int SDIHelper::getGlowColor(bool isP2) {
-    return sdi::kits::effectiveGlowColor(dualState.kitFor(isP2));
+sdi::Palette SDIHelper::playerPalette(PlayerObject const* player, bool isP2) {
+    return sdi::kits::resolvePalette(dualState.kitFor(isP2), playerMode(player));
 }
 
 Ref<CCMotionStreak> SDIHelper::getShipFireNode(bool isP2) {

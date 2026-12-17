@@ -61,3 +61,30 @@ namespace different_dual_icon::v1 {
         return geode::Dispatch<Appearance const&>("nylunull.different_dual_icon/appearance-changed-v1");
     }
 }
+
+namespace different_dual_icon::v2 {
+    using Player = v1::Player;
+
+    enum class Mode { Cube, Ship, Ball, UFO, Wave, Robot, Spider, Swing, Jetpack };
+
+    struct Palette {
+        int primary;
+        int secondary;
+        int glowColor;
+        bool glow;
+
+        bool operator==(Palette const&) const = default;
+    };
+
+    inline std::optional<Palette> readPalette(Player player, Mode mode) {
+        Palette palette{};
+        if (!geode::Dispatch<Player, Mode, Palette&>("nylunull.different_dual_icon/palette-v2")
+            .send(player, mode, palette)) return std::nullopt;
+        return palette;
+    }
+
+    // Sent when effective mode colors change. Read the palette on the game thread.
+    inline auto palettesChanged() {
+        return geode::Dispatch<>("nylunull.different_dual_icon/palettes-changed-v2");
+    }
+}

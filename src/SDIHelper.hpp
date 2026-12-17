@@ -40,10 +40,8 @@ public:
     int getShipTrail(bool isP2);
     int getDeathEffect(bool isP2);
     bool getDeathExplode(bool isP2);
-    int getColor1(bool isP2);
-    int getColor2(bool isP2);
-    bool getGlow(bool isP2);
-    int getGlowColor(bool isP2);
+    static IconType playerMode(PlayerObject const* player);
+    sdi::Palette playerPalette(PlayerObject const* player, bool isP2);
     Ref<CCMotionStreak> getShipFireNode(bool isP2);
 
 private:

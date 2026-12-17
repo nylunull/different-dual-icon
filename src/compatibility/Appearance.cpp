@@ -10,6 +10,7 @@
 
 using namespace geode::prelude;
 namespace api = different_dual_icon::v1;
+namespace api2 = different_dual_icon::v2;
 
 namespace {
     constexpr auto selectionKey = "2pselected";
@@ -75,7 +76,21 @@ $on_mod(Loaded) {
             return ListenerResult::Stop;
         }
     ).leak();
-    sdi::kits::AppearanceChanged{}.listen(sdi::appearance::queueUpdate).leak();
+    sdi::kits::AppearanceChanged{}.listen([] {
+        sdi::appearance::queueUpdate();
+        api2::palettesChanged().send();
+    }).leak();
+    Dispatch<api2::Player, api2::Mode, api2::Palette&>("nylunull.different_dual_icon/palette-v2").listen(
+        [](api2::Player player, api2::Mode mode, api2::Palette& result) {
+            if (player != api2::Player::P1 && player != api2::Player::P2) return ListenerResult::Propagate;
+            auto type = static_cast<IconType>(mode);
+            if (!sdi::kits::modeIndex(type)) return ListenerResult::Propagate;
+            auto slot = player == api2::Player::P2 ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
+            auto palette = sdi::kits::resolvePalette(slot, type);
+            result = {palette.primary, palette.secondary, palette.glowColor, palette.glow};
+            return ListenerResult::Stop;
+        }
+    ).leak();
     sdi::IconPresetApplied{}.listen(sdi::appearance::queueUpdate).leak();
 
     Dispatch<bool, std::array<int, 4>&>("nylunull.different_dual_icon/palette-v1").listen(

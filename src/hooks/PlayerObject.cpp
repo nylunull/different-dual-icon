@@ -1,5 +1,6 @@
 #include "Macros.hpp"
 #include "../SDIHelper.hpp"
+#include "../core/KitStorage.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GJRobotSprite.hpp>
 #include <Geode/modify/PlayerObject.hpp>
@@ -109,8 +110,14 @@ class $modify(MyPlayerObject, PlayerObject) {
     void switchedToMode(GameObjectType type) {
         PlayerObject::switchedToMode(type);
         auto sdi = SDIHelper::get();
-        if (auto slot = localKitSlot(); slot && (*slot || sdi->dualState.kitsSwapped())) {
-            sdi->setPlayerGlow(this, *slot);
+        if (auto slot = localKitSlot()) {
+            if (sdi::kits::modeColorsEnabled()) {
+                sdi->setPlayerColors(this, *slot);
+                sdi->updateNormalStreakColor(this, *slot);
+            }
+            if (*slot || sdi->dualState.kitsSwapped() || sdi::kits::modeColorsEnabled()) {
+                sdi->setPlayerGlow(this, *slot);
+            }
         }
         SDIHelper::repairGhostTrail(this);
     }
@@ -149,12 +156,18 @@ class $modify(MyPlayerObject, PlayerObject) {
         auto originalShipStreak = m_shipStreakType;
         m_shipStreakType = static_cast<ShipStreak>(sdi->getShipTrail(secondPlayer));
 
+        bool wasDashing = m_isDashing;
         PlayerObject::update(delta);
 
+        if (sdi::kits::modeColorsEnabled() && wasDashing && !m_isDashing) {
+            sdi->setPlayerColors(this, secondPlayer);
+            sdi->setPlayerGlow(this, secondPlayer);
+        }
         m_shipStreakType = originalShipStreak;
-        if (secondPlayer || sdi->dualState.kitsSwapped()) {
+        bool modeColors = sdi::kits::modeColorsEnabled();
+        if (modeColors ? !m_isDashing : secondPlayer || sdi->dualState.kitsSwapped()) {
             // Other update hooks can recolor the outline after GD resolves its palette.
-            auto color = GameManager::get()->colorForIdx(sdi->getGlowColor(secondPlayer));
+            auto color = GameManager::get()->colorForIdx(sdi->playerPalette(this, secondPlayer).glowColor);
             for (auto glow : {m_iconGlow, m_vehicleGlow}) {
                 if (glow && glow->isVisible() && glow->getColor() != color) glow->setColor(color);
             }
@@ -175,17 +188,17 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void setColor(ccColor3B const &color) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::setColor(color);
+        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::setColor(color);
         auto sdi = SDIHelper::get();
-        auto primary = GameManager::get()->colorForIdx(sdi->getColor1(isPlayer2()));
+        auto primary = GameManager::get()->colorForIdx(sdi->playerPalette(this, isPlayer2()).primary);
         m_originalMainColor = m_playerColor1 = primary;
         PlayerObject::setColor(primary);
     }
 
     void setSecondColor(ccColor3B const &color) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::setSecondColor(color);
+        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::setSecondColor(color);
         auto sdi = SDIHelper::get();
-        auto secondary = GameManager::get()->colorForIdx(sdi->getColor2(isPlayer2()));
+        auto secondary = GameManager::get()->colorForIdx(sdi->playerPalette(this, isPlayer2()).secondary);
         m_originalSecondColor = m_playerColor2 = secondary;
         PlayerObject::setSecondColor(secondary);
         sdi->updateNormalStreakColor(this, isPlayer2());
@@ -325,9 +338,9 @@ class $modify(MyPlayerObject, PlayerObject) {
 
     void updateGlowColor() {
         auto slot = localKitSlot();
-        if (!slot) return PlayerObject::updateGlowColor();
+        if (!slot || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::updateGlowColor();
         auto sdi = SDIHelper::get();
-        enableCustomGlowColor(GameManager::get()->colorForIdx(sdi->getGlowColor(*slot)));
+        enableCustomGlowColor(GameManager::get()->colorForIdx(sdi->playerPalette(this, *slot).glowColor));
         PlayerObject::updateGlowColor();
         // GD also sets the regular streak color while recalculating glow.
         if (*slot || sdi->dualState.kitsSwapped()) {

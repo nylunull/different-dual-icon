@@ -134,21 +134,34 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (secondPlayer) sdi::ui::offerInitialCopy();
     }
 
-    void refreshKitPreview(bool secondPlayer) {
-        auto current = sdi::kits::loadEffective(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1);
+    IconType previewMode(bool secondPlayer) const {
+        return secondPlayer ? static_cast<IconType>(SDI_GET_VALUE(int64_t, "lastmode", 0))
+                            : GameManager::get()->m_playerIconType;
+    }
+
+    void refreshKitColors(bool secondPlayer) {
         auto gm = GameManager::get();
         auto preview = secondPlayer ? m_fields->player2 : m_playerObject;
         if (!preview) return;
-        auto mode = secondPlayer ? SDI_GET_VALUE(int64_t, "lastmode", 0) : static_cast<int64_t>(gm->m_playerIconType);
-        if (mode >= 0 && mode <= static_cast<int>(IconType::Jetpack)) {
-            auto type = static_cast<IconType>(mode);
-            if (auto member = sdi::kits::frame(type)) preview->updatePlayerFrame(current.*member, type);
-        }
-        preview->setColor(gm->colorForIdx(current.primary));
-        preview->setSecondColor(gm->colorForIdx(current.secondary));
-        preview->enableCustomGlowColor(gm->colorForIdx(current.resolvedGlowColor()));
-        preview->m_hasGlowOutline = current.glow;
+        auto slot = secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
+        auto palette = sdi::kits::resolvePalette(slot, previewMode(secondPlayer));
+        preview->setColor(gm->colorForIdx(palette.primary));
+        preview->setSecondColor(gm->colorForIdx(palette.secondary));
+        preview->enableCustomGlowColor(gm->colorForIdx(palette.glowColor));
+        preview->m_hasGlowOutline = palette.glow;
         preview->updateColors();
+    }
+
+    void refreshKitPreview(bool secondPlayer) {
+        auto slot = secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
+        auto preview = secondPlayer ? m_fields->player2 : m_playerObject;
+        if (!preview) return;
+        auto mode = previewMode(secondPlayer);
+        if (auto member = sdi::kits::frame(mode)) {
+            auto kit = sdi::kits::loadEffective(slot);
+            preview->updatePlayerFrame(kit.*member, mode);
+        }
+        refreshKitColors(secondPlayer);
     }
 
     void openDualTools(CCObject*) {
@@ -345,6 +358,8 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         });
         m_fields->appearanceListener = sdi::kits::AppearanceChanged{}.listen([this] {
             if (!isRunning()) return;
+            if (sdi::kits::modeColorsEnabled()) refreshKitColors(false);
+            else GJGarageLayer::updatePlayerColors();
             refreshKitPreview(true);
             updateKitCursors();
             updateExplodeToggle();
@@ -528,11 +543,12 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
             if (sdi::kits::frame(m_iconType)) {
                 m_fields->player2->updatePlayerFrame(n, m_iconType);
-                m_fields->player2->updateColors();
+                refreshKitColors(true);
             }
 
         } else {
             GJGarageLayer::onSelect(sender);
+            if (sdi::kits::modeColorsEnabled()) refreshKitColors(false);
             if (sdi::kits::isLinked(sdi::kits::Link::Icons)) refreshKitPreview(true);
         }
         updateKitCursors();
@@ -541,15 +557,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     void updatePlayerColors() {
         GJGarageLayer::updatePlayerColors();
 
-        if (m_fields->player2) {
-            auto GM = GameManager::get();
-            m_fields->player2->setColor(GM->colorForIdx(sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::primary)));
-            int col2idx = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::secondary);
-            int glowidx = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::glowColor);
-            m_fields->player2->setSecondColor(GM->colorForIdx(col2idx));
-            m_fields->player2->enableCustomGlowColor(GM->colorForIdx((glowidx == -1) ? col2idx : glowidx));
-            m_fields->player2->m_hasGlowOutline = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::glow);
-            m_fields->player2->updateColors();
-        }
+        if (sdi::kits::modeColorsEnabled()) refreshKitColors(false);
+        refreshKitColors(true);
     }
 };

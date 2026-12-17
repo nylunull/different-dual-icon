@@ -43,10 +43,11 @@ class $modify(MyProfilePage, ProfilePage) {
             if (!player) continue;
 
             if (auto member = sdi::kits::frame(icon.type)) player->updatePlayerFrame(kit.*member, icon.type);
-            player->setColor(gm->colorForIdx(kit.primary));
-            player->setSecondColor(gm->colorForIdx(kit.secondary));
-            player->enableCustomGlowColor(gm->colorForIdx(kit.resolvedGlowColor()));
-            player->m_hasGlowOutline = kit.glow;
+            auto palette = sdi::kits::resolvePalette(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1, icon.type);
+            player->setColor(gm->colorForIdx(palette.primary));
+            player->setSecondColor(gm->colorForIdx(palette.secondary));
+            player->enableCustomGlowColor(gm->colorForIdx(palette.glowColor));
+            player->m_hasGlowOutline = palette.glow;
             player->updateColors();
         }
     }

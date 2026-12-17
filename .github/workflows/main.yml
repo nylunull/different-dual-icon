@@ -29,7 +29,9 @@ jobs:
           mod = json.loads(Path("mod.json").read_text(encoding="utf-8"))
           assert mod["id"] == "nylunull.different_dual_icon"
           assert mod["name"] == "Different Dual Icon"
-          assert mod["version"] == "v1.1.2"
+          assert mod["version"] == "v1.2.0"
+          assert mod["settings"]["gamemode-colors"]["type"] == "bool"
+          assert mod["settings"]["gamemode-colors"]["default"] is False
           assert mod["geode"] == "6.1.0"
           assert mod["gd"] == {"win": "2.2091", "android": "2.2091", "mac": "2.2091", "ios": "2.2091"}
           assert mod["dependencies"]["geode.node-ids"] == ">=1.25.0"
@@ -37,9 +39,16 @@ jobs:
           assert mod["links"]["source"] == "https://github.com/nylunull/different-dual-icon"
 
           cmake = Path("CMakeLists.txt").read_text(encoding="utf-8")
-          assert "project(DifferentDualIcon VERSION 1.1.2)" in cmake
+          assert "project(DifferentDualIcon VERSION 1.2.0)" in cmake
           print("Mod metadata is consistent.")
           PY
+
+      - name: Test palette resolution and link migration
+        run: |
+          for test in tests/*.cpp; do
+            g++ -std=c++23 -Wall -Wextra -pedantic "$test" -o "$RUNNER_TEMP/ddi-test"
+            "$RUNNER_TEMP/ddi-test"
+          done
 
   build:
     needs: [validate]
@@ -78,6 +87,6 @@ jobs:
         id: build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Different Dual Icon v1.1.2
+          name: Different Dual Icon v1.2.0
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error

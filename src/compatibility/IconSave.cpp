@@ -1,5 +1,6 @@
 #include "Macros.hpp"
 #include "IconSave.hpp"
+#include "../core/KitManagement.hpp"
 #include "CompatibilityManager.hpp"
 #include "../core/KitStorage.hpp"
 #include "../ui/Notifications.hpp"
@@ -143,6 +144,7 @@ class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
         }
         if (index >= list.size()) return CCMenuItemSpriteExtra::activate();
         if (use) {
+            auto before = sdi::kits::capture();
             {
                 SelectPrimary selection;
                 CCMenuItemSpriteExtra::activate();
@@ -154,6 +156,7 @@ class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
             } else {
                 showKitNotification("P2 kit unavailable. P1 applied.", NotificationIcon::Warning);
             }
+            sdi::kits::finishOperation(before);
             sdi::IconPresetApplied{}.send();
             return;
         }

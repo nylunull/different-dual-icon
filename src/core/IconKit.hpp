@@ -20,6 +20,7 @@ namespace sdi {
         bool glow = false;
         bool explode = false;
 
+        bool operator==(IconKit const&) const = default;
         int resolvedGlowColor() const { return glowColor == -1 ? secondary : glowColor; }
     };
 

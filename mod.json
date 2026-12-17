@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.0.2",
+	"version": "v1.1.2",
 	"id": "nylunull.different_dual_icon",
 	"name": "Different Dual Icon",
 	"developer": "nylunull",
@@ -41,36 +41,7 @@
 	"settings": {
 		"icon-kit-help": {
 			"type": "info",
-			"description": "To edit a kit, open the Icon Kit and select P1 or P2. The swap button there exchanges both saved kits."
-		},
-		"kit-management": {
-			"type": "title",
-			"name": "Icon Kits"
-		},
-		"copy-p1-to-p2": {
-			"type": "button",
-			"name": "Copy P1 to P2",
-			"description": "Make a one-time copy from Player 1 to Player 2. Full Kit copies icons, colors, glow and effects. Colors Only copies the palette and glow. You will be asked before replacing the saved P2 values.",
-			"buttons": {
-				"full": "Full Kit",
-				"colors": "Colors Only"
-			}
-		},
-		"shared-appearance": {
-			"type": "title",
-			"name": "Shared Appearance"
-		},
-		"link-p2-colors": {
-			"type": "bool",
-			"default": false,
-			"name": "Match P1 Colors",
-			"description": "Use P1’s primary and secondary colors for the P2 kit. Turn this off to restore P2’s saved colors and edit them again."
-		},
-		"link-p2-glow": {
-			"type": "bool",
-			"default": false,
-			"name": "Match P1 Glow",
-			"description": "Use P1’s glow color and glow toggle for the P2 kit. Turn this off to restore P2’s saved glow."
+			"description": "Choose P1 or P2 in the Icon Kit to edit a kit. Open Dual Icon Tools in the garage to copy, swap, link, reset or undo kit changes."
 		},
 		"dual-mode": {
 			"type": "title",

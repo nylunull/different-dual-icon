@@ -234,55 +234,55 @@ const char* SDIHelper::getFrameForStreak(int shipFire, float delta) {
 }
 
 int SDIHelper::getCube(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::cube);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::cube);
 }
 
 int SDIHelper::getShip(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::ship);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::ship);
 }
 
 int SDIHelper::getBall(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::ball);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::ball);
 }
 
 int SDIHelper::getUFO(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::ufo);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::ufo);
 }
 
 int SDIHelper::getWave(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::wave);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::wave);
 }
 
 int SDIHelper::getRobot(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::robot);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::robot);
 }
 
 int SDIHelper::getSpider(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::spider);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::spider);
 }
 
 int SDIHelper::getSwing(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::swing);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::swing);
 }
 
 int SDIHelper::getJetpack(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::jetpack);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::jetpack);
 }
 
 int SDIHelper::getTrail(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::trail);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::trail);
 }
 
 int SDIHelper::getShipTrail(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::shipFire);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::shipFire);
 }
 
 int SDIHelper::getDeathEffect(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::deathEffect);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::deathEffect);
 }
 
 bool SDIHelper::getDeathExplode(bool isP2) {
-    return sdi::kits::read(dualState.kitFor(isP2), sdi::kits::explode);
+    return sdi::kits::readEffective(dualState.kitFor(isP2), sdi::kits::explode);
 }
 
 int SDIHelper::getColor1(bool isP2) {

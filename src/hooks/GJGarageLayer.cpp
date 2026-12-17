@@ -3,6 +3,7 @@
 #include "../compatibility/IconSave.hpp"
 #include "../compatibility/CompatibilityManager.hpp"
 #include "../core/KitStorage.hpp"
+#include "../ui/DualIconTools.hpp"
 #include "../ui/Notifications.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/loader/Dispatch.hpp>
@@ -22,10 +23,12 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         int shipFirePage = -1;
         bool pageMoving = false;
         bool customPageVisible = false;
-        geode::comm::ListenerHandle iconPresetListener;
+        geode::comm::ListenerHandle kitOperationListener;
         geode::comm::ListenerHandle appearanceListener;
+        sdi::kits::KitHistory kitHistory;
         CCLabelBMFont* p1Label = nullptr;
         CCLabelBMFont* p2Label = nullptr;
+        CCMenuItemSpriteExtra* linkButton = nullptr;
     };
 
     static void onModify(auto& self) {
@@ -57,7 +60,8 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (m_iconType != IconType::DeathEffect) return;
         auto menu = m_iconSelection ? m_iconSelection->getChildByType<CCMenu>(0) : nullptr;
         if (auto toggler = menu ? menu->getChildByType<CCMenuItemToggler>(0) : nullptr) {
-            toggler->toggle(!sdi::kits::read(activeKit(), sdi::kits::explode));
+            toggler->setEnabled(activeKit() != sdi::KitSlot::P2 || !sdi::kits::isLinked(sdi::kits::Link::Effects));
+            toggler->toggle(!sdi::kits::readEffective(activeKit(), sdi::kits::explode));
         }
     }
 
@@ -94,11 +98,11 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         auto frame = sdi::kits::frame(m_iconType);
         auto update = [&](sdi::KitSlot slot, CCSprite* cursor, CCSprite* fireCursor) {
             int tag = 0;
-            if (frame) tag = sdi::kits::load(slot).*frame;
-            else if (special) tag = sdi::kits::read(slot, sdi::kits::trail);
-            else if (m_iconType == IconType::DeathEffect) tag = sdi::kits::read(slot, sdi::kits::deathEffect);
+            if (frame) tag = sdi::kits::loadEffective(slot).*frame;
+            else if (special) tag = sdi::kits::readEffective(slot, sdi::kits::trail);
+            else if (m_iconType == IconType::DeathEffect) tag = sdi::kits::readEffective(slot, sdi::kits::deathEffect);
             placeCursor(cursor, menu, tag);
-            placeCursor(fireCursor, fireMenu, special ? sdi::kits::read(slot, sdi::kits::shipFire) : 0);
+            placeCursor(fireCursor, fireMenu, special ? sdi::kits::readEffective(slot, sdi::kits::shipFire) : 0);
         };
         update(sdi::KitSlot::P1, m_cursor1, m_cursor2);
         update(sdi::KitSlot::P2, m_fields->m_cursor3, m_fields->m_cursor4);
@@ -126,6 +130,8 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         m_fields->arrow2->setVisible(secondPlayer);
         if (auto label = m_fields->p1Label) label->setOpacity(secondPlayer ? 155 : 255);
         if (auto label = m_fields->p2Label) label->setOpacity(secondPlayer ? 255 : 155);
+        updateLinkButton();
+        if (secondPlayer) sdi::ui::offerInitialCopy();
     }
 
     void refreshKitPreview(bool secondPlayer) {
@@ -145,23 +151,30 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         preview->updateColors();
     }
 
-    void swap2PKit(CCObject* sender) {
-        auto p1 = sdi::kits::load(sdi::KitSlot::P1);
-        auto p2 = sdi::kits::load(sdi::KitSlot::P2);
-        sdi::kits::save(sdi::KitSlot::P1, p2);
-        sdi::kits::save(sdi::KitSlot::P2, p1);
+    void openDualTools(CCObject*) {
+        auto mode = static_cast<IconType>(SDI_GET_VALUE(int64_t, "lastmode", 0));
+        sdi::ui::openDualIconTools(this, m_fields->kitHistory, mode);
+    }
 
-        refreshKitPreview(false);
-        refreshKitPreview(true);
-        updateKitCursors();
-        updateExplodeToggle();
-        showKitNotification("P1 and P2 kits swapped!", NotificationIcon::Success);
-        sdi::appearance::queueUpdate();
-        Dispatch<GJGarageLayer*>("nylunull.different_dual_icon/garage-appearance-v1").send(this);
+    std::optional<sdi::kits::Link> selectedLink() {
+        if (sdi::kits::frame(m_iconType)) return sdi::kits::Link::Icons;
+        if (m_iconType == IconType::Special || m_iconType == IconType::DeathEffect) return sdi::kits::Link::Effects;
+        return std::nullopt;
+    }
+
+    void updateLinkButton() {
+        if (!m_fields->linkButton) return;
+        auto link = selectedLink();
+        m_fields->linkButton->setVisible(activeKit() == sdi::KitSlot::P2 && link && sdi::kits::isLinked(*link));
+    }
+
+    void unlinkSelection(CCObject*) {
+        if (auto link = selectedLink()) sdi::kits::setLink(*link, false);
     }
 
     void onSpecial(CCObject* sender) {
         if (activeKit() == sdi::KitSlot::P2) {
+            if (sdi::kits::isLinked(sdi::kits::Link::Effects)) return;
             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::explode, static_cast<CCMenuItemToggler*>(sender)->isOn());
         } else {
             GJGarageLayer::onSpecial(sender);
@@ -174,7 +187,6 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (!GJGarageLayer::init()) return false;
         if (!m_cursor1 || !m_cursor2 || !m_playerObject) return true;
 
-        auto GM = GameManager::get();
         auto winSize = CCDirector::get()->getWinSize();
 
         auto cursor3 = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
@@ -235,52 +247,11 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         m_fields->player2->setPosition(m_playerObject->getPosition());
         m_fields->player2->setPositionX(m_fields->player2->getPositionX() + winSize.width/6);
 
-        m_fields->player2->setColor(GM->colorForIdx(sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::primary)));
-        int col2idx = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::secondary);
-        int glowidx = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::glowColor);
-        m_fields->player2->setSecondColor(GM->colorForIdx(col2idx));
-        m_fields->player2->enableCustomGlowColor(GM->colorForIdx((glowidx == -1) ? col2idx : glowidx));
-        m_fields->player2->m_hasGlowOutline = sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::glow);
-        m_fields->player2->updateColors();
-
-        // first time initiation loooool
-        // god i write such shit code
         if (SDI_GET_VALUE(int64_t, "lasttype", 0) < 90
         && SDI_GET_VALUE(int64_t, "lastmode", 0) == 0) {
             SDI_SET_VALUE(int64_t, "lasttype", 0);
         }
-
-        switch (SDI_GET_VALUE(int64_t, "lastmode", 0)) {
-            case 0:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::cube), IconType::Cube);
-                break;
-            case 1:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ship), IconType::Ship);
-                break;
-            case 2:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ball), IconType::Ball);
-                break;
-            case 3:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ufo), IconType::Ufo);
-                break;
-            case 4:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::wave), IconType::Wave);
-                break;
-            case 5:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::robot), IconType::Robot);
-                break;
-            case 6:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::spider), IconType::Spider);
-                break;
-            case 7:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::swing), IconType::Swing);
-                break;
-            case 8:
-                m_fields->player2->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::jetpack), IconType::Jetpack);
-                break;
-        }
-
-        m_fields->player2->updateColors();
+        refreshKitPreview(true);
         this->addChild(m_fields->player2);
 
         auto playerMenu = CCMenu::create();
@@ -320,6 +291,14 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         m_fields->p2Label = addPlayerLabel(m_fields->player2, "P2", "p2-preview-label", {0, 255, 255});
         if (m_fields->p2Label) m_fields->p2Label->setOpacity(155);
 
+        if (auto link = sdi::ui::linkSprite(15.f)) {
+            auto button = CCMenuItemSpriteExtra::create(link, this, menu_selector(MyGarageLayer::unlinkSelection));
+            button->setID("unlink-current-category"_spr);
+            button->setPosition(m_fields->player2->getPosition() + CCPoint{20.f, 34.f});
+            playerMenu->addChild(button);
+            m_fields->linkButton = button;
+            updateLinkButton();
+        }
 
         m_fields->arrow1 = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
         m_fields->arrow2 = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
@@ -350,27 +329,31 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         this->addChild(m_fields->arrow2);
 
 
-        auto swapSprite = CircleButtonSprite::createWithSprite("GJ_2PSwapBtn.png"_spr, 0.95, CircleBaseColor::Green, CircleBaseSize::Small);
-        auto swapBtn = CCMenuItemSpriteExtra::create(swapSprite, this, menu_selector(MyGarageLayer::swap2PKit));
-        swapBtn->setID("swap-2p-button"_spr);
         if (auto shardsMenu = this->getChildByID("shards-menu")) {
-            shardsMenu->addChild(swapBtn);
+            if (auto sprite = CircleButtonSprite::createWithSprite("GJ_DualTools.png"_spr, 0.86f, CircleBaseColor::Cyan, CircleBaseSize::Small)) {
+                auto tools = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(MyGarageLayer::openDualTools));
+                tools->setID("dual-icon-tools-button"_spr);
+                shardsMenu->addChild(tools);
+            }
             shardsMenu->updateLayout();
         }
 
+        m_fields->kitOperationListener = sdi::kits::KitOperation{}.listen([this](sdi::kits::KitPair const& before, bool undoing) {
+            if (!isRunning()) return;
+            if (!undoing) m_fields->kitHistory.push_back(before);
+            if (before.p1 != sdi::kits::load(sdi::KitSlot::P1)) refreshKitPreview(false);
+        });
         m_fields->appearanceListener = sdi::kits::AppearanceChanged{}.listen([this] {
+            if (!isRunning()) return;
             refreshKitPreview(true);
+            updateKitCursors();
+            updateExplodeToggle();
+            updateLinkButton();
+            Dispatch<GJGarageLayer*>("nylunull.different_dual_icon/garage-appearance-v1").send(this);
         });
 
         if (auto iconSave = sdi::compatibility::loadedIconSave()) {
-            if (sdi::compatibility::supportsDualPresets(iconSave)) {
-                m_fields->iconPresetListener = sdi::IconPresetApplied{}.listen([this] {
-                    refreshKitPreview(false);
-                    refreshKitPreview(true);
-                    updateKitCursors();
-                    updateExplodeToggle();
-                });
-            } else {
+            if (!sdi::compatibility::supportsDualPresets(iconSave)) {
                 static bool warnedAboutIconSave = false;
                 if (!std::exchange(warnedAboutIconSave, true)) {
                     showKitNotification("Dual kit saving is unavailable with this version of Icon Save.",
@@ -390,6 +373,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         GJGarageLayer::setupPage(page, type);
         updateKitCursors();
         updateExplodeToggle();
+        updateLinkButton();
     }
 
     void onSelect(CCObject* sender) {
@@ -405,6 +389,10 @@ class $modify(MyGarageLayer, GJGarageLayer) {
             isUnlocked = true;
 
         if (activeKit() == sdi::KitSlot::P2 && isUnlocked) {
+            if (auto link = selectedLink(); link && sdi::kits::isLinked(*link)) {
+                sdi::ui::showLinkedHint();
+                return;
+            }
             switch (m_iconType) {
                 case IconType::Cube:
                     if (SDI_GET_VALUE(int64_t, "lasttype", 0) != 0 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::cube) != n) {
@@ -545,6 +533,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
         } else {
             GJGarageLayer::onSelect(sender);
+            if (sdi::kits::isLinked(sdi::kits::Link::Icons)) refreshKitPreview(true);
         }
         updateKitCursors();
     }

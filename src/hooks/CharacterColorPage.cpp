@@ -1,14 +1,21 @@
 #include "Macros.hpp"
 #include "../compatibility/Appearance.hpp"
 #include "../core/KitStorage.hpp"
-#include "../ui/Notifications.hpp"
+#include "../ui/DualIconTools.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CharacterColorPage.hpp>
+#include <array>
 using namespace geode::prelude;
 
 class $modify(MyCharacterColorPage, CharacterColorPage) {
+    static constexpr std::array colorLinks{
+        sdi::kits::Link::Primary, sdi::kits::Link::Secondary, sdi::kits::Link::Glow,
+    };
+
     struct Fields {
         Ref<CCLabelBMFont> m_pLabel;
+        std::array<CCMenuItemSpriteExtra*, 3> linkButtons{};
+        geode::comm::ListenerHandle linkListener;
     };
 
     static void onModify(auto& self) {
@@ -19,6 +26,26 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
     CCNode* colorCursor(int index) {
         if (!m_cursors || index < 0 || static_cast<unsigned>(index) >= m_cursors->count()) return nullptr;
         return typeinfo_cast<CCNode*>(m_cursors->objectAtIndex(index));
+    }
+
+    void refreshLinks() {
+        if (!SDI_GET_VALUE(bool, "2pselected", false)) return;
+        if (m_glowToggler) m_glowToggler->setEnabled(!sdi::kits::isLinked(sdi::kits::Link::Glow));
+        for (size_t i = 0; i < colorLinks.size(); ++i) {
+            auto link = m_fields->linkButtons[i];
+            if (!link) continue;
+            auto mode = typeinfo_cast<CCNode*>(m_modeButtons->objectAtIndex(i));
+            link->setVisible(mode && mode->isVisible() && sdi::kits::isLinked(colorLinks[i]));
+            if (mode) {
+                auto position = mode->convertToWorldSpaceAR({12.f, 12.f});
+                auto menu = link->getParent();
+                link->setPosition(menu->convertToNodeSpace(position));
+            }
+        }
+    }
+
+    void unlinkColor(CCObject* sender) {
+        sdi::kits::setLink(colorLinks[sender->getTag()], false);
     }
 
     bool init() {
@@ -38,7 +65,6 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             }
             if (m_glowToggler) {
                 m_glowToggler->toggle(!kit.glow);
-                if (sdi::kits::linksGlow()) m_glowToggler->setEnabled(false);
             }
             updateIconColors();
         }
@@ -53,6 +79,24 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             cursor->addChild(label);
             label->setPosition({secondPlayer ? cursor->getContentWidth() - 2.5f : 2.5f, cursor->getContentHeight() - 1.f});
         }
+        if (secondPlayer && m_modeButtons && m_buttonMenu) {
+            for (unsigned i = 0; i < colorLinks.size() && i < m_modeButtons->count(); ++i) {
+                auto sprite = sdi::ui::linkSprite(13.f);
+                if (!sprite) continue;
+                auto link = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(MyCharacterColorPage::unlinkColor));
+                link->setID(fmt::format("{}/unlink-color-{}", Mod::get()->getID(), i));
+                link->setTag(i);
+                m_buttonMenu->addChild(link, 10);
+                m_fields->linkButtons[i] = link;
+            }
+            refreshLinks();
+            m_fields->linkListener = sdi::kits::AppearanceChanged{}.listen([this] {
+                if (!isRunning()) return;
+                updateColorMode(m_colorMode);
+                if (m_glowToggler) m_glowToggler->toggle(!sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::glow));
+                updateIconColors();
+            });
+        }
         return true;
     }
 
@@ -66,10 +110,10 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
             switch (sender->getTag()) {
                 case 1:
-                    ship->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::ship), IconType::Ship);
+                    ship->updatePlayerFrame(sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::ship), IconType::Ship);
                     break;
                 case 8:
-                    ship->updatePlayerFrame(sdi::kits::read(sdi::KitSlot::P2, sdi::kits::jetpack), IconType::Jetpack);
+                    ship->updatePlayerFrame(sdi::kits::readEffective(sdi::KitSlot::P2, sdi::kits::jetpack), IconType::Jetpack);
                     break;
                 default:
                     log::warn("Color picker toggleShip: unexpected tag {}", sender->getTag());
@@ -81,6 +125,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
     void updateColorMode(int p0) {
         CharacterColorPage::updateColorMode(p0);
+        refreshLinks();
 
         if (auto cursor = colorCursor(p0); cursor && m_fields->m_pLabel) {
             m_fields->m_pLabel->removeFromParentAndCleanup(false);
@@ -116,9 +161,9 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
     void onPlayerColor(CCObject* sender) {
         if (!sender) return;
         if (SDI_GET_VALUE(bool, "2pselected", false) && m_colorMode >= 0 && m_colorMode <= 2) {
-            bool linked = m_colorMode == 2 ? sdi::kits::linksGlow() : sdi::kits::linksColors();
-            if (linked) {
-                showKitNotification("This channel follows P1. Unlink it in mod settings to edit P2.", NotificationIcon::Info);
+            auto link = colorLinks[m_colorMode];
+            if (sdi::kits::isLinked(link)) {
+                sdi::ui::showLinkedHint();
                 return;
             }
         }
@@ -161,6 +206,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
     void toggleGlow(CCObject* sender) {
         if (SDI_GET_VALUE(bool, "2pselected", false)) {
+            if (sdi::kits::isLinked(sdi::kits::Link::Glow)) return;
             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::glow, static_cast<CCMenuItemToggler*>(sender)->isOn());
             updateIconColors();
         } else {

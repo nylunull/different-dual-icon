@@ -63,6 +63,8 @@ namespace {
 
     matjson::Value capturePair() {
         auto pair = matjson::makeObject({});
+        pair["p1ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P1));
+        pair["p2ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P2));
         pair["p2"] = sdi::kits::encode(sdi::kits::load(sdi::KitSlot::P2));
         pair["p1ShipFire"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::shipFire);
         pair["p1Explode"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::explode);
@@ -77,7 +79,15 @@ namespace {
             return false;
         }
 
+        auto const& p1Modes = pair["p1ModePalettes"];
+        auto const& p2Modes = pair["p2ModePalettes"];
+        if ((!p1Modes.isNull() && !p1Modes.isObject()) || (!p2Modes.isNull() && !p2Modes.isObject())) return false;
+        kit->palettes = p2Modes.isObject() ? sdi::kits::decodeModePalettes(p2Modes)
+            : sdi::kits::modePalettes(sdi::KitSlot::P2);
         sdi::kits::save(sdi::KitSlot::P2, *kit);
+        if (p1Modes.isObject()) {
+            sdi::kits::saveModePalettes(sdi::KitSlot::P1, sdi::kits::decodeModePalettes(p1Modes));
+        }
         sdi::kits::write(sdi::KitSlot::P1, sdi::kits::shipFire, static_cast<int>(fire.unwrap()));
         sdi::kits::write(sdi::KitSlot::P1, sdi::kits::explode, explode.unwrap());
         return true;

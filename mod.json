@@ -43,6 +43,16 @@
 			"type": "info",
 			"description": "Choose P1 or P2 in the Icon Kit to edit a kit. Open Dual Icon Tools in the garage to copy, swap, link, reset or undo kit changes."
 		},
+		"customization": {
+			"type": "title",
+			"name": "Customization"
+		},
+		"gamemode-colors": {
+			"type": "bool",
+			"default": false,
+			"name": "Per-Gamemode Colors",
+			"description": "Customize primary, secondary and glow colors for each gamemode in the Icon Kit. Turning this off restores your general colors and keeps your custom palettes."
+		},
 		"dual-mode": {
 			"type": "title",
 			"name": "Dual Mode"

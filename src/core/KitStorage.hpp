@@ -67,6 +67,13 @@ namespace sdi::kits {
     bool isLinked(Link link);
     void setLink(Link link, bool enabled);
     bool hasSavedP2Kit();
+    bool modeColorsEnabled();
+    std::optional<size_t> modeIndex(IconType mode);
+    ModePalettes const& modePalettes(KitSlot slot);
+    void saveModePalettes(KitSlot slot, ModePalettes const& palettes);
+    matjson::Value encodeModePalettes(ModePalettes const& palettes);
+    ModePalettes decodeModePalettes(matjson::Value const& value);
+    Palette resolvePalette(KitSlot slot, std::optional<IconType> mode = std::nullopt);
     int effectiveGlowColor(KitSlot slot);
 
     template <class T>

@@ -18,7 +18,16 @@ The credits below are attributed to the original Separate Dual Icons mod. We rec
 
 1. Open the **Icon Kit** and select the **P1** or **P2** preview.
 2. Choose that player's icons and effects. Open the color picker to edit their palette and glow.
-3. Open **Dual Icon Tools** to preview the kits, copy in either direction or swap them with the circular button between the previews. Tap the arrow in the upper-right corner repeatedly to step back through copies, swaps, resets and Icon Save presets from this visit to the garage.
+3. Open **Dual Icon Tools** to preview, copy or swap your kits. Click a player preview to set the active player and the direction of the next copy. Use **Undo** in the bottom-right corner to step back through kit changes from this garage visit.
+
+## Per-Gamemode Colors
+
+Open **Dual Icon Tools**, click the gear in the top-right corner and enable **Per-Gamemode Colors**. The setting is off by default.
+
+- Open the color picker and use the **P1 / P2** switch to choose which player to edit.
+- Click a mode preview to customize its primary color, secondary color and glow. The white corners mark the selected mode, and the preview updates as you edit.
+- Right-click the vehicle preview to switch between Ship and Jetpack. On a touch screen, tap the selected vehicle again.
+- Choose **General** to edit the palette inherited by modes without their own colors. Turning the setting off restores the general palette and keeps your per-mode choices.
 
 ## Dual Icon Tools
 
@@ -31,4 +40,4 @@ The credits below are attributed to the original Separate Dual Icons mod. We rec
 
 ## Compatibility
 
-**Icon Save 1.1.3** can save both kits in one preset. Older presets apply to P1. **Custom Wave Trail** controls any fixed or RGB wave colors you enable for each player.
+**Icon Save 1.1.3** can save both kits and their per-mode palettes in one preset. Older presets without per-mode palettes keep your existing custom colors. A P1-only preset leaves P2 as it is. **Custom Wave Trail** controls any fixed or RGB wave colors you enable for each player.

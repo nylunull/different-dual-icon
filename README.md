@@ -1,31 +1,49 @@
 # Different Dual Icon
 
-Give Player 2 its own icon kit in Geometry Dash. Each player can have different icons, colors, glow, trails, ship fire, and death effects.
+Different Dual Icon is a Geode mod for Geometry Dash that gives Player 1 and Player 2 separate icon kits. A kit contains the player's icons, colors, glow, trail, ship fire and death effects. You can edit each kit in the Icon Kit, manage both from Dual Icon Tools and optionally give each gamemode its own palette.
 
 ![The Geometry Dash Icon Kit with separate previews for Player 1 and Player 2](image.png)
 
 ## Install
 
-Different Dual Icon is an independent fork of [Separate Dual Icons](https://github.com/Weebifying/separate-dual-icons-geode), ported to Geometry Dash **2.2091** and Geode **6.1.0**. Search for **Different Dual Icon** in Geode's mod browser after it is published. To use a local build, place `nylunull.different_dual_icon.geode` in the game's `geode/mods` folder. The mod requires **Node IDs** (`geode.node-ids` 1.25.0 or newer). Restart the game after installation.
+This independent fork continues [Separate Dual Icons](https://github.com/Weebifying/separate-dual-icons-geode). It targets **Geometry Dash 2.2091**, **Geode 6.1.0** and **Node IDs 1.25.0 or newer**.
 
-This fork uses its own Geode ID and save directory. Existing Player 2 kits and settings from Separate Dual Icons are not imported. Do not enable both mods at the same time because they affect the same gameplay and UI elements.
+1. Get the package for your platform from a completed [GitHub Actions build](https://github.com/nylunull/different-dual-icon/actions) or build it locally.
+2. Place `nylunull.different_dual_icon.geode` in the game's `geode/mods` folder and restart Geometry Dash.
+
+The fork has its own Geode ID and saved data. Kits from Separate Dual Icons are kept in that mod's data folder. Install only one of the two mods at a time.
 
 ## Set up your icon kits
 
-1. Open the Icon Kit and click the left preview for P1 or the right preview for P2.
-2. Choose the icons and effects for that player. The P1 and P2 labels show each player's selections.
-3. Use the color picker to set each player's colors and glow. Use the green swap button in the Icon Kit to exchange the two saved kits.
+1. Open the **Icon Kit** and choose **P1** or **P2** from the player previews.
+2. Pick the icons and effects for that player. Open the color picker to edit their general colors and glow.
+3. Open **Dual Icon Tools** from the garage to manage both kits.
 
-Under **Dual Mode** in the mod settings, turn on **Swap Kits on P2 Exit** to let the remaining player use P2's kit when P2 triggers a dual exit. Another exit triggered by P2 swaps the kits back. A normal restart restores the original assignment. This setting leaves both saved kits intact. The green swap button in the Icon Kit exchanges the saved kits.
+## Dual Icon Tools
+
+- Click either preview to set the active player and the copy direction. When you close the panel, the garage shows that player's icon and opens its page if the icon is in the native selector.
+- Copy a full kit or just its icons, colors and glow, or effects. Each copy asks for confirmation before replacing the destination's saved values.
+- Use the circular button between the previews to swap the saved kits. Use **Undo** in the bottom-right corner to recover earlier kit states from the current garage visit.
+- Use **Shared Appearance** to link P2's icons, colors, glow or effects to P1. Turning a link off restores P2's own choice.
 
 ## Mod settings
 
-- Open **Dual Icon Tools** in the garage to copy kit categories between players. Each copy asks for confirmation before replacing saved values.
-- In **Shared Appearance**, link P2 icons, colors, glow and effects to P1 independently. Disabling a link returns P2 to its saved values. Information buttons explain each option.
+Open the gear in the top-right corner of **Dual Icon Tools** to reach the mod settings.
+
+- **Per-Gamemode Colors** enables individual palettes for each player and mode. It is off by default.
+- **Swap Kits on P2 Exit** temporarily gives the remaining player P2's kit when P2 triggers a dual exit. Another exit triggered by P2 swaps the kits back. A normal restart restores the original assignment and the saved kits are kept.
+
+## Per-gamemode colors
+
+1. Enable **Per-Gamemode Colors** and open the color picker.
+2. Use the **P1 / P2** switch in its upper-left corner. Click an icon preview to edit that mode's primary color, secondary color or glow. The white corners mark the active mode and the preview updates as you edit.
+3. Right-click the vehicle preview to switch between Ship and Jetpack. On a touch screen, tap the selected vehicle again. Choose **General** to edit the palette used by modes that inherit their colors.
+
+Linked P2 channels use P1's palette for the same mode. Turning the setting off applies the general palette and keeps your saved per-mode choices.
 
 ## Compatibility
 
-- **Icon Save 1.1.3** can store and restore both kits in one preset. Presets without paired data still apply to P1.
+- **Icon Save 1.1.3** can store both kits and their per-mode palettes. Older presets keep existing per-mode choices. Presets with only P1 data leave P2 as it is.
 - **Custom Wave Trail** controls the trail for each player with a fixed color or RGB override enabled. Without an override, the trail follows the player's kit and Geometry Dash's **Switch Wave Trail Color** option.
 
 The Windows compatibility checks for this port covered **Globed 2.3.1**, **Mega Hack 9.3.0**, **Icon Save 1.1.3**, and **Custom Wave Trail**.
@@ -65,6 +83,8 @@ geode::ListenerHandle observeAppearance() {
 - Read and subscribe on the game thread. Changes from garage actions, presets, linking settings, and dual transitions are published together after the action completes. Repeated snapshots are suppressed. Each successful read returns a copy of the latest published snapshot. An empty result means the API is unavailable or has yet to publish its first snapshot. Copy a snapshot received by the listener if you need it after the callback.
 - The API reports kit settings and assignments. Level effects and visual overrides from other mods are outside the snapshot.
 
+For a specific mode, call `different_dual_icon::v2::readPalette(Player, Mode)` on the game thread and use `palettesChanged()` to refresh a preview after editing settings, links or palettes. The player argument identifies the saved kit. Use the assignments from the v1 snapshot to choose the kit during gameplay. The returned glow color has already resolved automatic matching to the secondary color. The v1 snapshot and `palette-v1` retain their general-palette semantics.
+
 ## Build from source
 
 Install the Geode CLI, the Geode 6.1.0 SDK, CMake 3.21 or newer, and a C++23 toolchain. Set `GEODE_SDK` to the SDK directory and run the following from the repository root.
@@ -74,13 +94,13 @@ cmake -S . -B build -DGEODE_DONT_INSTALL_MODS=ON
 cmake --build build --config RelWithDebInfo
 ```
 
-The packaged mod is written to the build directory. GitHub Actions builds Windows x64, macOS (Intel and Apple Silicon), iOS, and Android (32-bit and 64-bit). See [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes and [changelog](changelog.md) for release details.
+The packaged mod is written to the build directory. The main GitHub Actions workflow builds Windows x64 and Android 32-bit and 64-bit. The manual Apple workflow builds macOS for Intel and Apple Silicon and builds iOS. See [CONTRIBUTING.md](CONTRIBUTING.md) to propose changes and [changelog](changelog.md) for release details.
 
 ## Source layout
 
 - `src/core` defines icon kits, connects them to the original save data, and resolves temporary kit assignments during dual gameplay.
 - `src/hooks` connects the game and its menus to the kit logic. `SDIHelper` applies kits to gameplay objects and manages their effects.
-- `src/compatibility` contains the optional Icon Save and Custom Wave Trail integrations. `src/ui` shares player-facing notifications.
+- `src/compatibility` contains the optional Icon Save and Custom Wave Trail integrations. `src/ui` contains Dual Icon Tools and shared notifications.
 
 P1 still uses the game's own settings. P2 and dual presets retain the original save keys and formats within this mod's separate Geode save directory.
 

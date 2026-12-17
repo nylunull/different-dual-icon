@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0
+
+- Set primary, secondary and glow colors and toggle glow independently for each mode and player. Enable **Per-Gamemode Colors** from the mod settings.
+- Open the mod settings from the gear in Dual Icon Tools. Click a player preview to set the active kit and copy direction.
+- Include mode palettes in kit copy, swap, reset, undo and paired Icon Save presets.
+- Read effective colors for a specific mode through the v2 palette API.
+
 ## v1.1.2
 
 - Make kit options white, separate Danger Zone visually, and remove reset icons from its buttons.

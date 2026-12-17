@@ -42,7 +42,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     }
 
     void on2PToggle(CCObject* sender) {
-        bool secondPlayer = static_cast<CCNode*>(sender)->getID() == "player2-button";
+        bool secondPlayer = static_cast<CCNode*>(sender)->getID() == "player2-button"_spr;
         SDI_SET_VALUE(bool, "2pselected", secondPlayer);
         updateKitCursors(secondPlayer);
         m_fields->arrow1->setVisible(!secondPlayer);

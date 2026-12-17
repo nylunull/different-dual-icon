@@ -41,7 +41,7 @@ namespace {
 
     Rows matchPairs(Rows const& list) {
         auto records = SDI_GET_VALUE(Rows, pairKey, {});
-        Rows pairs(list.size());
+        Rows pairs(list.size(), nullptr);
         // Match unique presets after external edits. Never apply an ambiguous P2 kit.
         for (size_t i = 0; i < list.size(); ++i) {
             for (bool exact : {true, false}) {

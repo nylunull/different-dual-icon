@@ -2,7 +2,7 @@
 
 Different Dual Icon is a Geode mod for Geometry Dash that gives Player 1 and Player 2 separate icon kits. A kit contains the player's icons, colors, glow, trail, ship fire and death effects. You can edit each kit in the Icon Kit, manage both from Dual Icon Tools and optionally give each gamemode its own palette.
 
-![The Geometry Dash Icon Kit with separate previews for Player 1 and Player 2](image.png)
+![The Geometry Dash Icon Kit with separate previews for Player 1 and Player 2](imgs/icons.png)
 
 ## Install
 
@@ -20,6 +20,8 @@ The fork has its own Geode ID and saved data. Kits from Separate Dual Icons are 
 3. Open **Dual Icon Tools** from the garage to manage both kits.
 
 ## Dual Icon Tools
+
+![Dual Icon Tools with the P1 and P2 previews and kit management controls](imgs/dualicontools.png)
 
 - Click either preview to set the active player and the copy direction. When you close the panel, the garage shows that player's icon and opens its page if the icon is in the native selector.
 - Copy a full kit or just its icons, colors and glow, or effects. Each copy asks for confirmation before replacing the destination's saved values.

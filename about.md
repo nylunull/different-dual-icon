@@ -2,7 +2,9 @@
 
 Give Player 2 its own look in Geometry Dash. Customize icons, colors, glow, trails, ship fire and death effects for both players.
 
-![P1 and P2 previews in the Icon Kit](nylunull.different_dual_icon/image.png?scale=0.9)
+![P1 and P2 previews in the Icon Kit](nylunull.different_dual_icon/icons.png?scale=0.9)
+
+![Dual Icon Tools](nylunull.different_dual_icon/dualicontools.png?scale=0.9)
 
 ## Credits
 

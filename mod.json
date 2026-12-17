@@ -27,8 +27,8 @@
 	},
 	"resources": {
 		"sprites": [
-			"./image.png",
-			"res/*.png"
+			"imgs/*.png",
+			"icons/*.png"
 		]
 	},
 	"links": {

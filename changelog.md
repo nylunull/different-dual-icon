@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.3 - 2026-12-18
+
+### Fixed
+
+- Use Geometry Dash's native Ghost Trail for Robot and Spider with each player's own icon and gravity direction.
+- Keep Robot and Spider sprites stable during rapid inputs at portals, including editor playtests. Prevent Spider from getting stuck at the temporary teleport scale.
+- Restore both players' regular trails after restarting with **Swap Kits on P2 Exit** enabled. Practice checkpoints keep their saved kit assignment.
+- Keep Custom Wave Trail's fixed colors and RGB tied to the equipped kits across dual exits and reentries, including Mini Wave.
+
 ## v1.2.2
 
 ### Changed

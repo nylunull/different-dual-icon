@@ -4,7 +4,7 @@
 using namespace geode::prelude;
 
 class $modify(SDINormalStreak, CCMotionStreak) {
-    static void onModify(auto& self) {
+    static void onModify(auto &self) {
         (void)self.setHookPriority("CCMotionStreak::update", Priority::LatePre);
     }
 

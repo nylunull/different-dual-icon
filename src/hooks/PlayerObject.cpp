@@ -9,22 +9,23 @@
 using namespace geode::prelude;
 
 namespace {
-    // Iconic can change the frame in the PlayerObject hook chain. Keep the
-    // selected frame available until GD constructs the actual animated sprite.
-    struct AnimatedIconRequest {
-        static thread_local AnimatedIconRequest const* current;
-        AnimatedIconRequest const* previous;
-        IconType type;
-        int frame;
+// Iconic can change the frame in the PlayerObject hook chain. Keep the
+// selected frame available until GD constructs the actual animated sprite.
+struct AnimatedIconRequest {
+    static thread_local AnimatedIconRequest const *current;
+    AnimatedIconRequest const *previous;
+    IconType type;
+    int frame;
 
-        AnimatedIconRequest(IconType type, int frame)
-            : previous(std::exchange(current, this)), type(type), frame(frame) {}
+    AnimatedIconRequest(IconType type, int frame) : previous(std::exchange(current, this)), type(type), frame(frame) {}
 
-        ~AnimatedIconRequest() { current = previous; }
-    };
+    ~AnimatedIconRequest() {
+        current = previous;
+    }
+};
 
-    thread_local AnimatedIconRequest const* AnimatedIconRequest::current = nullptr;
-}
+thread_local AnimatedIconRequest const *AnimatedIconRequest::current = nullptr;
+} // namespace
 
 class $modify(SDIAnimatedSprite, GJRobotSprite) {
     bool init(int frame, std::string animationName) {
@@ -43,7 +44,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         std::optional<bool> initializingP2;
     };
 
-    static void onModify(auto& self) {
+    static void onModify(auto &self) {
         // Resolve the frame close to the native constructor. Check the result
         // of mode changes after the other hooks have finished.
         (void)self.setHookPriority("PlayerObject::createRobot", Priority::LatePre);
@@ -60,22 +61,26 @@ class $modify(MyPlayerObject, PlayerObject) {
         return isPlayer2SDI(m_gameLayer);
     }
 
-    bool isPlayer2SDI(GJBaseGameLayer* gameLayer) {
-        return gameLayer && ((gameLayer->m_player1 && !gameLayer->m_player2 && this != gameLayer->m_player1) || this == gameLayer->m_player2);
+    bool isPlayer2SDI(GJBaseGameLayer *gameLayer) {
+        return gameLayer && ((gameLayer->m_player1 && !gameLayer->m_player2 && this != gameLayer->m_player1) ||
+                             this == gameLayer->m_player2);
     }
 
     std::optional<bool> localKitSlot() {
-        if (auto slot = m_fields->initializingP2) return slot;
-        if (isVanillaPlayer()) return isPlayer2();
+        if (auto slot = m_fields->initializingP2)
+            return slot;
+        if (isVanillaPlayer())
+            return isPlayer2();
         return std::nullopt;
     }
 
     void setupStreak() {
         auto slot = localKitSlot();
-        if (!slot) return PlayerObject::setupStreak();
+        if (!slot)
+            return PlayerObject::setupStreak();
         auto GM = GameManager::get();
         auto SDI = SDIHelper::get();
-    
+
         int orgStreak = GM->getPlayerStreak();
         int orgShipFire = GM->getPlayerShipFire();
         GM->m_playerStreak = SDI->getTrail(*slot);
@@ -96,15 +101,19 @@ class $modify(MyPlayerObject, PlayerObject) {
 
     void resetPlayerIcon() {
         PlayerObject::resetPlayerIcon();
-        if (auto slot = localKitSlot()) SDIHelper::get()->updateNormalStreakColor(this, *slot);
+        if (auto slot = localKitSlot())
+            SDIHelper::get()->updateNormalStreakColor(this, *slot);
     }
 
-    void copyAttributes(PlayerObject* source) {
+    void copyAttributes(PlayerObject *source) {
         PlayerObject::copyAttributes(source);
-        if (!isVanillaPlayer()) return;
+        if (!isVanillaPlayer())
+            return;
         auto sdi = SDIHelper::get();
-        if (m_isRobot || m_isSpider) sdi->setPlayerAppearance(this, isPlayer2());
-        else sdi->setPlayerColors(this, isPlayer2());
+        if (m_isRobot || m_isSpider)
+            sdi->setPlayerAppearance(this, isPlayer2());
+        else
+            sdi->setPlayerColors(this, isPlayer2());
     }
 
     void switchedToMode(GameObjectType type) {
@@ -123,7 +132,8 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void playSpawnEffect() {
-        if (isVanillaPlayer()) SDIHelper::get()->setPlayerAppearance(this, isPlayer2());
+        if (isVanillaPlayer())
+            SDIHelper::get()->setPlayerAppearance(this, isPlayer2());
         PlayerObject::playSpawnEffect();
     }
 
@@ -134,15 +144,16 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void playDeathEffect() {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::playDeathEffect();
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::playDeathEffect();
         auto GM = GameManager::get();
         auto SDI = SDIHelper::get();
-        
+
         int orgDeathEffect = GM->getPlayerDeathEffect();
         bool orgDeathExplode = GM->getGameVariable("0153");
         GM->m_playerDeathEffect = SDI->getDeathEffect(this->isPlayer2SDI());
         GM->setGameVariable("0153", SDI->getDeathExplode(this->isPlayer2SDI()));
-        
+
         PlayerObject::playDeathEffect();
 
         GM->m_playerDeathEffect = orgDeathEffect;
@@ -150,7 +161,8 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void update(float delta) {
-        if (!isVanillaPlayer()) return PlayerObject::update(delta);
+        if (!isVanillaPlayer())
+            return PlayerObject::update(delta);
         auto sdi = SDIHelper::get();
         bool secondPlayer = isPlayer2();
         auto originalShipStreak = m_shipStreakType;
@@ -169,26 +181,27 @@ class $modify(MyPlayerObject, PlayerObject) {
             // Other update hooks can recolor the outline after GD resolves its palette.
             auto color = GameManager::get()->colorForIdx(sdi->playerPalette(this, secondPlayer).glowColor);
             for (auto glow : {m_iconGlow, m_vehicleGlow}) {
-                if (glow && glow->isVisible() && glow->getColor() != color) glow->setColor(color);
+                if (glow && glow->isVisible() && glow->getColor() != color)
+                    glow->setColor(color);
             }
         }
     }
 
-    bool init(int player, int ship, GJBaseGameLayer* gameLayer, CCLayer* layer, bool playLayer) {
+    bool init(int player, int ship, GJBaseGameLayer *gameLayer, CCLayer *layer, bool playLayer) {
         auto SDI = SDIHelper::get();
-        if (!SDI->dualState.creatingPlayers) return PlayerObject::init(player, ship, gameLayer, layer, playLayer);
+        if (!SDI->dualState.creatingPlayers)
+            return PlayerObject::init(player, ship, gameLayer, layer, playLayer);
         bool isP2 = isPlayer2SDI(gameLayer);
         m_fields->initializingP2 = isP2;
-        bool initialized = PlayerObject::init(
-            isP2 ? SDI->getCube(true) : player,
-            isP2 ? SDI->getShip(true) : ship,
-            gameLayer, layer, playLayer);
+        bool initialized = PlayerObject::init(isP2 ? SDI->getCube(true) : player, isP2 ? SDI->getShip(true) : ship,
+                                              gameLayer, layer, playLayer);
         m_fields->initializingP2.reset();
         return initialized;
     }
 
     void setColor(ccColor3B const &color) {
-        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::setColor(color);
+        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing))
+            return PlayerObject::setColor(color);
         auto sdi = SDIHelper::get();
         auto primary = GameManager::get()->colorForIdx(sdi->playerPalette(this, isPlayer2()).primary);
         m_originalMainColor = m_playerColor1 = primary;
@@ -196,7 +209,8 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void setSecondColor(ccColor3B const &color) {
-        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::setSecondColor(color);
+        if (!PlayerObject::isVanillaPlayer() || (sdi::kits::modeColorsEnabled() && m_isDashing))
+            return PlayerObject::setSecondColor(color);
         auto sdi = SDIHelper::get();
         auto secondary = GameManager::get()->colorForIdx(sdi->playerPalette(this, isPlayer2()).secondary);
         m_originalSecondColor = m_playerColor2 = secondary;
@@ -205,50 +219,66 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void updatePlayerFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerFrame(frame);
-        if (SDIHelper::usesDefaultMiniIcon(this)) return PlayerObject::updatePlayerFrame(frame);
-        PlayerObject::updatePlayerFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getCube(false), SDIHelper::get()->getCube(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerFrame(frame);
+        if (SDIHelper::usesDefaultMiniIcon(this))
+            return PlayerObject::updatePlayerFrame(frame);
+        PlayerObject::updatePlayerFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getCube(false), SDIHelper::get()->getCube(true)));
     }
 
     void updatePlayerShipFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerShipFrame(frame);
-        PlayerObject::updatePlayerShipFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getShip(false), SDIHelper::get()->getShip(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerShipFrame(frame);
+        PlayerObject::updatePlayerShipFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getShip(false), SDIHelper::get()->getShip(true)));
     }
 
     void updatePlayerRollFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerRollFrame(frame);
-        if (SDIHelper::usesDefaultMiniIcon(this)) return PlayerObject::updatePlayerRollFrame(frame);
-        PlayerObject::updatePlayerRollFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getBall(false), SDIHelper::get()->getBall(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerRollFrame(frame);
+        if (SDIHelper::usesDefaultMiniIcon(this))
+            return PlayerObject::updatePlayerRollFrame(frame);
+        PlayerObject::updatePlayerRollFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getBall(false), SDIHelper::get()->getBall(true)));
     }
 
     void updatePlayerBirdFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerBirdFrame(frame);
-        if (SDIHelper::usesDefaultMiniIcon(this)) return PlayerObject::updatePlayerBirdFrame(frame);
-        PlayerObject::updatePlayerBirdFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getUFO(false), SDIHelper::get()->getUFO(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerBirdFrame(frame);
+        if (SDIHelper::usesDefaultMiniIcon(this))
+            return PlayerObject::updatePlayerBirdFrame(frame);
+        PlayerObject::updatePlayerBirdFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getUFO(false), SDIHelper::get()->getUFO(true)));
     }
 
     void updatePlayerDartFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerDartFrame(frame);
-        PlayerObject::updatePlayerDartFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getWave(false), SDIHelper::get()->getWave(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerDartFrame(frame);
+        PlayerObject::updatePlayerDartFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getWave(false), SDIHelper::get()->getWave(true)));
     }
 
-    static bool hasAnimatedIcon(GJRobotSprite* sprite, CCSpriteBatchNode* batch, IconType type, int frame) {
+    static bool hasAnimatedIcon(GJRobotSprite *sprite, CCSpriteBatchNode *batch, IconType type, int frame) {
         if (!sprite || !batch || sprite->m_iconType != type || batch->getTexture() != sprite->getTexture()) {
             return false;
         }
 
         // m_iconRequestID is a handle. The frame registered for this
         // handle can change even when the sprite pointer stays the same.
-        auto const& requests = GameManager::get()->m_iconRequests;
+        auto const &requests = GameManager::get()->m_iconRequests;
         auto request = requests.find(sprite->m_iconRequestID);
-        if (request == requests.end()) return false;
+        if (request == requests.end())
+            return false;
         auto icon = request->second.find(static_cast<int>(type));
         return icon != request->second.end() && icon->second == frame;
     }
 
     template <class Sprite, class Create>
-    void applyAnimatedIcon(Sprite*& sprite, CCSpriteBatchNode* batch, IconType type, int frame, bool active, Create create) {
-        if (hasAnimatedIcon(sprite, batch, type, frame)) return;
+    void applyAnimatedIcon(Sprite *&sprite, CCSpriteBatchNode *batch, IconType type, int frame, bool active,
+                           Create create) {
+        if (hasAnimatedIcon(sprite, batch, type, frame))
+            return;
         AnimatedIconRequest request(type, frame);
         if (!sprite || !active) {
             create(frame);
@@ -268,8 +298,9 @@ class $modify(MyPlayerObject, PlayerObject) {
 
         bool restoreGhost = false;
         if (m_ghostType == GhostType::Enabled && m_ghostTrail) {
-            for (CCNode* target = m_ghostTrail->m_iconSprite; target; target = target->getParent()) {
-                if (target != sprite) continue;
+            for (CCNode *target = m_ghostTrail->m_iconSprite; target; target = target->getParent()) {
+                if (target != sprite)
+                    continue;
                 toggleGhostEffect(GhostType::Disabled);
                 restoreGhost = true;
                 break;
@@ -292,16 +323,18 @@ class $modify(MyPlayerObject, PlayerObject) {
                 }
                 newManager->updateAnimationSpeed(speed);
             }
-            if (restoreGhost) toggleGhostEffect(GhostType::Enabled);
+            if (restoreGhost)
+                toggleGhostEffect(GhostType::Enabled);
         }
     }
 
     void createRobot(int frame) {
         auto slot = localKitSlot();
-        if (!slot) return PlayerObject::createRobot(frame);
+        if (!slot)
+            return PlayerObject::createRobot(frame);
         int target = std::clamp(SDIHelper::get()->getRobot(*slot), 1, 68);
         applyAnimatedIcon(m_robotSprite, m_robotBatchNode, IconType::Robot, target, m_isRobot,
-            [this](int icon) { PlayerObject::createRobot(icon); });
+                          [this](int icon) { PlayerObject::createRobot(icon); });
     }
 
     void toggleRobotMode(bool enable, bool noEffects) {
@@ -313,10 +346,11 @@ class $modify(MyPlayerObject, PlayerObject) {
 
     void createSpider(int frame) {
         auto slot = localKitSlot();
-        if (!slot) return PlayerObject::createSpider(frame);
+        if (!slot)
+            return PlayerObject::createSpider(frame);
         int target = std::clamp(SDIHelper::get()->getSpider(*slot), 1, 69);
         applyAnimatedIcon(m_spiderSprite, m_spiderBatchNode, IconType::Spider, target, m_isSpider,
-            [this](int icon) { PlayerObject::createSpider(icon); });
+                          [this](int icon) { PlayerObject::createSpider(icon); });
     }
 
     void toggleSpiderMode(bool enable, bool noEffects) {
@@ -327,18 +361,23 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void updatePlayerSwingFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerSwingFrame(frame);
-        PlayerObject::updatePlayerSwingFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getSwing(false), SDIHelper::get()->getSwing(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerSwingFrame(frame);
+        PlayerObject::updatePlayerSwingFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getSwing(false), SDIHelper::get()->getSwing(true)));
     }
 
     void updatePlayerJetpackFrame(int frame) {
-        if (!PlayerObject::isVanillaPlayer()) return PlayerObject::updatePlayerJetpackFrame(frame);
-        PlayerObject::updatePlayerJetpackFrame(RESOLVE_VALUE(frame, SDIHelper::get()->getJetpack(false), SDIHelper::get()->getJetpack(true)));
+        if (!PlayerObject::isVanillaPlayer())
+            return PlayerObject::updatePlayerJetpackFrame(frame);
+        PlayerObject::updatePlayerJetpackFrame(
+            RESOLVE_VALUE(frame, SDIHelper::get()->getJetpack(false), SDIHelper::get()->getJetpack(true)));
     }
 
     void updateGlowColor() {
         auto slot = localKitSlot();
-        if (!slot || (sdi::kits::modeColorsEnabled() && m_isDashing)) return PlayerObject::updateGlowColor();
+        if (!slot || (sdi::kits::modeColorsEnabled() && m_isDashing))
+            return PlayerObject::updateGlowColor();
         auto sdi = SDIHelper::get();
         enableCustomGlowColor(GameManager::get()->colorForIdx(sdi->playerPalette(this, *slot).glowColor));
         PlayerObject::updateGlowColor();

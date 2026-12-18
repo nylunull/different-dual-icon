@@ -12,112 +12,118 @@
 using namespace geode::prelude;
 
 namespace {
-    using Rows = std::vector<matjson::Value>;
-    constexpr auto pairKey = "icon-save-pairs-v1";
-    struct PendingDelete {
-        Rows expected;
-        Rows pairs;
-    };
-    std::optional<PendingDelete> pendingDelete;
+using Rows = std::vector<matjson::Value>;
+constexpr auto pairKey = "icon-save-pairs-v1";
+struct PendingDelete {
+    Rows expected;
+    Rows pairs;
+};
+std::optional<PendingDelete> pendingDelete;
 
-    Rows presets(Mod* mod) {
-        return mod->getSavedValue<Rows>("saved-icons-v2");
+Rows presets(Mod *mod) {
+    return mod->getSavedValue<Rows>("saved-icons-v2");
+}
+
+matjson::Value fingerprint(matjson::Value preset) {
+    preset.erase("kitName");
+    return preset;
+}
+
+void savePairs(Rows const &list, Rows const &pairs) {
+    Rows records;
+    for (size_t i = 0; i < list.size(); ++i) {
+        auto entry = matjson::makeObject({});
+        entry["preset"] = list[i];
+        entry["pair"] = pairs[i];
+        records.push_back(std::move(entry));
     }
+    SDI_SET_VALUE(Rows, pairKey, records);
+}
 
-    matjson::Value fingerprint(matjson::Value preset) {
-        preset.erase("kitName");
-        return preset;
-    }
-
-    void savePairs(Rows const& list, Rows const& pairs) {
-        Rows records;
-        for (size_t i = 0; i < list.size(); ++i) {
-            auto entry = matjson::makeObject({});
-            entry["preset"] = list[i];
-            entry["pair"] = pairs[i];
-            records.push_back(std::move(entry));
-        }
-        SDI_SET_VALUE(Rows, pairKey, records);
-    }
-
-    Rows matchPairs(Rows const& list) {
-        auto records = SDI_GET_VALUE(Rows, pairKey, {});
-        Rows pairs(list.size(), nullptr);
-        // Match unique presets after external edits. Never apply an ambiguous P2 kit.
-        for (size_t i = 0; i < list.size(); ++i) {
-            for (bool exact : {true, false}) {
-                auto key = exact ? list[i] : fingerprint(list[i]);
-                auto same = [&](matjson::Value const& row) {
-                    return (exact ? row : fingerprint(row)) == key;
-                };
-                if (std::ranges::count_if(list, same) != 1) continue;
-                auto matches = [&](matjson::Value const& record) { return same(record["preset"]); };
-                if (std::ranges::count_if(records, matches) == 1) {
-                    pairs[i] = (*std::ranges::find_if(records, matches))["pair"];
-                    break;
-                }
+Rows matchPairs(Rows const &list) {
+    auto records = SDI_GET_VALUE(Rows, pairKey, {});
+    Rows pairs(list.size(), nullptr);
+    // Match unique presets after external edits. Never apply an ambiguous P2 kit.
+    for (size_t i = 0; i < list.size(); ++i) {
+        for (bool exact : {true, false}) {
+            auto key = exact ? list[i] : fingerprint(list[i]);
+            auto same = [&](matjson::Value const &row) { return (exact ? row : fingerprint(row)) == key; };
+            if (std::ranges::count_if(list, same) != 1)
+                continue;
+            auto matches = [&](matjson::Value const &record) { return same(record["preset"]); };
+            if (std::ranges::count_if(records, matches) == 1) {
+                pairs[i] = (*std::ranges::find_if(records, matches))["pair"];
+                break;
             }
         }
-        return pairs;
     }
-
-    matjson::Value capturePair() {
-        auto pair = matjson::makeObject({});
-        pair["p1ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P1));
-        pair["p2ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P2));
-        pair["p2"] = sdi::kits::encode(sdi::kits::load(sdi::KitSlot::P2));
-        pair["p1ShipFire"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::shipFire);
-        pair["p1Explode"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::explode);
-        return pair;
-    }
-
-    bool applyPair(matjson::Value const& pair) {
-        auto kit = sdi::kits::decode(pair["p2"]);
-        auto fire = pair["p1ShipFire"].asInt();
-        auto explode = pair["p1Explode"].asBool();
-        if (!kit || !fire.isOk() || !std::in_range<int>(fire.unwrap()) || !explode.isOk()) {
-            return false;
-        }
-
-        auto const& p1Modes = pair["p1ModePalettes"];
-        auto const& p2Modes = pair["p2ModePalettes"];
-        if ((!p1Modes.isNull() && !p1Modes.isObject()) || (!p2Modes.isNull() && !p2Modes.isObject())) return false;
-        kit->palettes = p2Modes.isObject() ? sdi::kits::decodeModePalettes(p2Modes)
-            : sdi::kits::modePalettes(sdi::KitSlot::P2);
-        sdi::kits::save(sdi::KitSlot::P2, *kit);
-        if (p1Modes.isObject()) {
-            sdi::kits::saveModePalettes(sdi::KitSlot::P1, sdi::kits::decodeModePalettes(p1Modes));
-        }
-        sdi::kits::write(sdi::KitSlot::P1, sdi::kits::shipFire, static_cast<int>(fire.unwrap()));
-        sdi::kits::write(sdi::KitSlot::P1, sdi::kits::explode, explode.unwrap());
-        return true;
-    }
-
-    void finishDeletion(Mod* mod) {
-        if (!pendingDelete) return;
-        auto list = presets(mod);
-        if (list == pendingDelete->expected) {
-            savePairs(list, pendingDelete->pairs);
-            pendingDelete.reset();
-        }
-    }
-
-    bool targetIs(CCObject* target, std::string_view name) {
-        return target && geode::cocos::getObjectName(target) == name;
-    }
-
-    // The native Icon Save callback always sees P1. Restore the garage selection afterwards.
-    struct SelectPrimary {
-        bool previous = SDI_GET_VALUE(bool, "2pselected", false);
-        SelectPrimary() { SDI_SET_VALUE(bool, "2pselected", false); }
-        ~SelectPrimary() { SDI_SET_VALUE(bool, "2pselected", previous); }
-    };
+    return pairs;
 }
+
+matjson::Value capturePair() {
+    auto pair = matjson::makeObject({});
+    pair["p1ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P1));
+    pair["p2ModePalettes"] = sdi::kits::encodeModePalettes(sdi::kits::modePalettes(sdi::KitSlot::P2));
+    pair["p2"] = sdi::kits::encode(sdi::kits::load(sdi::KitSlot::P2));
+    pair["p1ShipFire"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::shipFire);
+    pair["p1Explode"] = sdi::kits::read(sdi::KitSlot::P1, sdi::kits::explode);
+    return pair;
+}
+
+bool applyPair(matjson::Value const &pair) {
+    auto kit = sdi::kits::decode(pair["p2"]);
+    auto fire = pair["p1ShipFire"].asInt();
+    auto explode = pair["p1Explode"].asBool();
+    if (!kit || !fire.isOk() || !std::in_range<int>(fire.unwrap()) || !explode.isOk()) {
+        return false;
+    }
+
+    auto const &p1Modes = pair["p1ModePalettes"];
+    auto const &p2Modes = pair["p2ModePalettes"];
+    if ((!p1Modes.isNull() && !p1Modes.isObject()) || (!p2Modes.isNull() && !p2Modes.isObject()))
+        return false;
+    kit->palettes =
+        p2Modes.isObject() ? sdi::kits::decodeModePalettes(p2Modes) : sdi::kits::modePalettes(sdi::KitSlot::P2);
+    sdi::kits::save(sdi::KitSlot::P2, *kit);
+    if (p1Modes.isObject()) {
+        sdi::kits::saveModePalettes(sdi::KitSlot::P1, sdi::kits::decodeModePalettes(p1Modes));
+    }
+    sdi::kits::write(sdi::KitSlot::P1, sdi::kits::shipFire, static_cast<int>(fire.unwrap()));
+    sdi::kits::write(sdi::KitSlot::P1, sdi::kits::explode, explode.unwrap());
+    return true;
+}
+
+void finishDeletion(Mod *mod) {
+    if (!pendingDelete)
+        return;
+    auto list = presets(mod);
+    if (list == pendingDelete->expected) {
+        savePairs(list, pendingDelete->pairs);
+        pendingDelete.reset();
+    }
+}
+
+bool targetIs(CCObject *target, std::string_view name) {
+    return target && geode::cocos::getObjectName(target) == name;
+}
+
+// The native Icon Save callback always sees P1. Restore the garage selection afterwards.
+struct SelectPrimary {
+    bool previous = SDI_GET_VALUE(bool, "2pselected", false);
+    SelectPrimary() {
+        SDI_SET_VALUE(bool, "2pselected", false);
+    }
+    ~SelectPrimary() {
+        SDI_SET_VALUE(bool, "2pselected", previous);
+    }
+};
+} // namespace
 
 class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
     void activate() {
         auto mod = sdi::compatibility::loadedIconSave();
-        if (!sdi::compatibility::supportsDualPresets(mod) || !m_pListener) return CCMenuItemSpriteExtra::activate();
+        if (!sdi::compatibility::supportsDualPresets(mod) || !m_pListener)
+            return CCMenuItemSpriteExtra::activate();
         finishDeletion(mod);
 
         bool add = isSpriteFrameName(this, "GJ_newBtn_001.png");
@@ -152,7 +158,8 @@ class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
             }
             return;
         }
-        if (index >= list.size()) return CCMenuItemSpriteExtra::activate();
+        if (index >= list.size())
+            return CCMenuItemSpriteExtra::activate();
         if (use) {
             auto before = sdi::kits::capture();
             {
@@ -181,7 +188,8 @@ class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
 
         auto other = up ? index - 1 : index + 1;
         CCMenuItemSpriteExtra::activate();
-        if (other >= list.size()) return;
+        if (other >= list.size())
+            return;
         std::swap(list[index], list[other]);
         auto after = presets(mod);
         if (after == list) {

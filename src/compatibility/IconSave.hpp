@@ -3,5 +3,5 @@
 #include <Geode/loader/Event.hpp>
 
 namespace sdi {
-    struct IconPresetApplied : geode::Event<IconPresetApplied, bool()> {};
-}
+struct IconPresetApplied : geode::Event<IconPresetApplied, bool()> {};
+} // namespace sdi

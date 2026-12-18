@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.1 - 2026-12-17
+
+### Changed
+
+- Apply consistent C++ formatting throughout the project.
+
+### Fixed
+
+- Avoid a Geode editor warning for the settings button's loader resource.
+
 ## v1.2.0 - 2026-12-17
 
 ### Added

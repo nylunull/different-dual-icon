@@ -17,18 +17,20 @@ class $modify(PlayLayer) {
         bool loadedCheckpoint = false;
     };
 
-    CheckpointObject* createCheckpoint() {
+    CheckpointObject *createCheckpoint() {
         bool swapped = SDIHelper::get()->dualState.kitsSwapped();
         auto checkpoint = PlayLayer::createCheckpoint();
-        if (checkpoint) static_cast<DualKitCheckpoint*>(checkpoint)->m_fields->swapped = swapped;
+        if (checkpoint)
+            static_cast<DualKitCheckpoint *>(checkpoint)->m_fields->swapped = swapped;
         return checkpoint;
     }
 
-    void loadFromCheckpoint(CheckpointObject* checkpoint) {
-        if (!checkpoint) return PlayLayer::loadFromCheckpoint(checkpoint);
+    void loadFromCheckpoint(CheckpointObject *checkpoint) {
+        if (!checkpoint)
+            return PlayLayer::loadFromCheckpoint(checkpoint);
         m_fields->loadedCheckpoint = true;
         auto sdi = SDIHelper::get();
-        bool swapped = static_cast<DualKitCheckpoint*>(checkpoint)->m_fields->swapped;
+        bool swapped = static_cast<DualKitCheckpoint *>(checkpoint)->m_fields->swapped;
 
         // Restoring the checkpoint can toggle native dual mode.
         bool allowExitSwap = std::exchange(sdi->dualState.allowExitSwap, false);
@@ -44,7 +46,7 @@ class $modify(PlayLayer) {
 
     void resetLevel() {
         auto sdi = SDIHelper::get();
-        auto& state = sdi->dualState;
+        auto &state = sdi->dualState;
         bool allowExitSwap = std::exchange(state.allowExitSwap, false);
         state.setKitsSwapped(false);
         m_fields->loadedCheckpoint = false;
@@ -53,10 +55,12 @@ class $modify(PlayLayer) {
         sdi::appearance::queueUpdate();
 
         // A dual Start Pos can bypass the portal that activates P2's trail.
-        if (!m_startPosObject || m_fields->loadedCheckpoint || !m_gameState.m_isDualMode) return;
+        if (!m_startPosObject || m_fields->loadedCheckpoint || !m_gameState.m_isDualMode)
+            return;
         auto player = m_player2;
         if (!player || !player->isVanillaPlayer() || sdi->getTrail(true) != 6 || player->m_isDart ||
-            player->m_isHidden || player->m_isDead || !player->isVisible()) return;
+            player->m_isHidden || player->m_isDead || !player->isVisible())
+            return;
         sdi->setupNormalStreak(player, true);
         auto trail = player->m_regularTrail;
         if (trail && trail->getParent() && !trail->m_bStroke) {
@@ -64,8 +68,9 @@ class $modify(PlayLayer) {
         }
     }
 
-    void destroyPlayer(PlayerObject* player, GameObject* object) {
-        if (player && !player->isVanillaPlayer()) return PlayLayer::destroyPlayer(player, object);
+    void destroyPlayer(PlayerObject *player, GameObject *object) {
+        if (player && !player->isVanillaPlayer())
+            return PlayLayer::destroyPlayer(player, object);
         auto sdi = SDIHelper::get();
         bool shouldSwap = std::exchange(sdi->dualState.allowExitSwap, false);
         PlayLayer::destroyPlayer(player, object);

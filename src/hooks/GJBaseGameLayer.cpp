@@ -12,19 +12,20 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         int deathEffect = 1;
 
         ~Fields() {
-            if (deathEffect > 1) SDIHelper::get()->unloadDeathTextures(deathEffect);
+            if (deathEffect > 1)
+                SDIHelper::get()->unloadDeathTextures(deathEffect);
         }
     };
 
     void restoreDualEffects() {
-        if (!m_gameState.m_isDualMode || !m_player1 || !m_player2 ||
-            !m_player2->isVanillaPlayer()) return;
+        if (!m_gameState.m_isDualMode || !m_player1 || !m_player2 || !m_player2->isVanillaPlayer())
+            return;
 
         auto p1 = m_player1;
         auto p2 = m_player2;
         // Leaving dual removes P2's emitters. Reattach only emitters that
         // the game installed for P1, preserving the render layer and order.
-        auto attach = [](CCParticleSystemQuad* source, CCParticleSystemQuad* target) {
+        auto attach = [](CCParticleSystemQuad *source, CCParticleSystemQuad *target) {
             if (source && target && source->getParent() && !target->getParent()) {
                 source->getParent()->addChild(target, source->getZOrder());
             }
@@ -62,7 +63,8 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         sdi->setPlayerAppearance(this->m_player2, true);
         restoreDualEffects();
         SDIHelper::repairGhostTrail(m_player1);
-        if (m_gameState.m_isDualMode) SDIHelper::repairGhostTrail(m_player2);
+        if (m_gameState.m_isDualMode)
+            SDIHelper::repairGhostTrail(m_player2);
         sdi::appearance::queueUpdate();
     }
 
@@ -86,14 +88,15 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         sdi::appearance::queueUpdate();
     }
 
-    void toggleDualMode(GameObject* object, bool dual, PlayerObject* player, bool noEffects) {
+    void toggleDualMode(GameObject *object, bool dual, PlayerObject *player, bool noEffects) {
         bool wasDual = m_gameState.m_isDualMode;
         bool exitWithP2 = player && player == m_player2 && player->isVanillaPlayer();
         auto sdi = SDIHelper::get();
 
         GJBaseGameLayer::toggleDualMode(object, dual, player, noEffects);
         bool isDual = m_gameState.m_isDualMode;
-        if (wasDual == isDual) return;
+        if (wasDual == isDual)
+            return;
 
         // The game copies the surviving player's attributes into player 1 on exit.
         // Apply the chosen kits after that copy has finished.
@@ -118,7 +121,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         sdi::appearance::queueUpdate();
     }
 
-    void playExitDualEffect(PlayerObject* player) {
+    void playExitDualEffect(PlayerObject *player) {
         if (!player || !player->isVanillaPlayer()) {
             return GJBaseGameLayer::playExitDualEffect(player);
         }
@@ -127,37 +130,58 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         bool isP2 = player->isPlayer2();
         sdi->setPlayerColors(player, isP2);
 
-        std::vector<CCNode*> previousEffects;
+        std::vector<CCNode *> previousEffects;
         if (auto children = getChildren()) {
-            for (auto node : CCArrayExt<CCNode*>(children)) {
-                if (node->getZOrder() == 100) previousEffects.push_back(node);
+            for (auto node : CCArrayExt<CCNode *>(children)) {
+                if (node->getZOrder() == 100)
+                    previousEffects.push_back(node);
             }
         }
         GJBaseGameLayer::playExitDualEffect(player);
         auto children = getChildren();
-        if (!children) return;
+        if (!children)
+            return;
 
         auto palette = sdi->playerPalette(player, isP2);
         auto type = SDIHelper::playerMode(player);
         int frame = sdi->getCube(isP2);
         switch (type) {
-            case IconType::Ship: frame = sdi->getShip(isP2); break;
-            case IconType::Jetpack: frame = sdi->getJetpack(isP2); break;
-            case IconType::Ball: frame = sdi->getBall(isP2); break;
-            case IconType::Ufo: frame = sdi->getUFO(isP2); break;
-            case IconType::Wave: frame = sdi->getWave(isP2); break;
-            case IconType::Robot: frame = sdi->getRobot(isP2); break;
-            case IconType::Spider: frame = sdi->getSpider(isP2); break;
-            case IconType::Swing: frame = sdi->getSwing(isP2); break;
-            default: break;
+        case IconType::Ship:
+            frame = sdi->getShip(isP2);
+            break;
+        case IconType::Jetpack:
+            frame = sdi->getJetpack(isP2);
+            break;
+        case IconType::Ball:
+            frame = sdi->getBall(isP2);
+            break;
+        case IconType::Ufo:
+            frame = sdi->getUFO(isP2);
+            break;
+        case IconType::Wave:
+            frame = sdi->getWave(isP2);
+            break;
+        case IconType::Robot:
+            frame = sdi->getRobot(isP2);
+            break;
+        case IconType::Spider:
+            frame = sdi->getSpider(isP2);
+            break;
+        case IconType::Swing:
+            frame = sdi->getSwing(isP2);
+            break;
+        default:
+            break;
         }
 
-        for (auto node : CCArrayExt<CCNode*>(children)) {
-            if (node->getZOrder() != 100 || std::ranges::find(previousEffects, node) != previousEffects.end()) continue;
-            if (auto icon = typeinfo_cast<SimplePlayer*>(node)) {
+        for (auto node : CCArrayExt<CCNode *>(children)) {
+            if (node->getZOrder() != 100 || std::ranges::find(previousEffects, node) != previousEffects.end())
+                continue;
+            if (auto icon = typeinfo_cast<SimplePlayer *>(node)) {
                 bool nativeMiniFrame = SDIHelper::usesDefaultMiniIcon(player) &&
-                    (type == IconType::Cube || type == IconType::Ball || type == IconType::Ufo);
-                if (!nativeMiniFrame) icon->updatePlayerFrame(frame, type);
+                                       (type == IconType::Cube || type == IconType::Ball || type == IconType::Ufo);
+                if (!nativeMiniFrame)
+                    icon->updatePlayerFrame(frame, type);
                 icon->setColor(GameManager::get()->colorForIdx(palette.primary));
                 icon->setSecondColor(GameManager::get()->colorForIdx(palette.secondary));
                 icon->m_hasGlowOutline = palette.glow;

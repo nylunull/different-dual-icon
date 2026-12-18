@@ -29,7 +29,7 @@ jobs:
           mod = json.loads(Path("mod.json").read_text(encoding="utf-8"))
           assert mod["id"] == "nylunull.different_dual_icon"
           assert mod["name"] == "Different Dual Icon"
-          assert mod["version"] == "v1.2.0"
+          assert mod["version"] == "v1.2.1"
           assert mod["settings"]["gamemode-colors"]["type"] == "bool"
           assert mod["settings"]["gamemode-colors"]["default"] is False
           assert mod["geode"] == "6.1.0"
@@ -39,7 +39,7 @@ jobs:
           assert mod["links"]["source"] == "https://github.com/nylunull/different-dual-icon"
 
           cmake = Path("CMakeLists.txt").read_text(encoding="utf-8")
-          assert "project(DifferentDualIcon VERSION 1.2.0)" in cmake
+          assert "project(DifferentDualIcon VERSION 1.2.1)" in cmake
           print("Mod metadata is consistent.")
           PY
 
@@ -87,6 +87,6 @@ jobs:
         id: build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Different Dual Icon v1.2.0
+          name: Different Dual Icon v1.2.1
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error

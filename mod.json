@@ -6,7 +6,7 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"version": "v1.2.0",
+	"version": "v1.2.2",
 	"id": "nylunull.different_dual_icon",
 	"name": "Different Dual Icon",
 	"developer": "nylunull",
@@ -26,10 +26,10 @@
 		"include": ["include/DifferentDualIcon.hpp"]
 	},
 	"resources": {
-		"sprites": [
-			"imgs/*.png",
-			"icons/*.png"
-		]
+		"sprites": ["imgs/*.png"],
+		"spritesheets": {
+			"ToolButtonIcons": ["icons/*.png"]
+		}
 	},
 	"links": {
 		"source": "https://github.com/nylunull/different-dual-icon"

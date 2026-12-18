@@ -22,8 +22,10 @@ namespace sdi {
         bool explode = false;
         ModePalettes palettes{};
 
-        bool operator==(IconKit const&) const = default;
-        int resolvedGlowColor() const { return glowColor == -1 ? secondary : glowColor; }
+        bool operator==(IconKit const &) const = default;
+        int resolvedGlowColor() const {
+            return glowColor == -1 ? secondary : glowColor;
+        }
     };
 
     enum class KitSlot { P1, P2 };

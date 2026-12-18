@@ -29,7 +29,8 @@ Open **Dual Icon Tools**, click the gear in the top-right corner and enable **Pe
 - Open the color picker and use the **P1 / P2** switch to choose which player to edit.
 - Click a mode preview to customize its primary color, secondary color and glow. The white corners mark the selected mode, and the preview updates as you edit.
 - Right-click the vehicle preview to switch between Ship and Jetpack. On a touch screen, tap the selected vehicle again.
-- Choose **General** to edit the palette inherited by modes without their own colors. Turning the setting off restores the general palette and keeps your per-mode choices.
+- The picker starts on Cube and remembers your selection between sessions.
+- Choose **General** to preview and edit the general palette. Choose it again to return to the last mode. The garage and gameplay continue to use any saved per-mode colors.
 
 ## Dual Icon Tools
 

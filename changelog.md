@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.2.2
+
+### Changed
+
+- Package the tool icons as a spritesheet and include the guide screenshots for the in-game mod description.
+- Use stable node IDs and handle missing optional menu controls more safely.
+
+### Fixed
+
+- Apply per-mode colors to both garage previews when their icons are redrawn.
+- Remember the color picker's selection between sessions. Press General again to return to the last mode.
+
+## v1.2.1 - 2026-12-17
+
+### Changed
+
+- Standardize C++ formatting and reorganize the garage, color picker, and Dual Icon Tools code.
+- Consolidate kit, palette, and icon selection logic while preserving saved kits and the public API.
+
+### Fixed
+
+- Avoid a Geode editor warning for the settings button's loader resource.
+
 ## v1.2.0 - 2026-12-17
 
 ### Added

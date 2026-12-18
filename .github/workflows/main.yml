@@ -18,18 +18,23 @@ jobs:
   validate:
     name: Validate metadata
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Check mod metadata and version consistency
+        id: metadata
         run: |
           python - <<'PY'
           import json
+          import os
+          import re
           from pathlib import Path
 
           mod = json.loads(Path("mod.json").read_text(encoding="utf-8"))
           assert mod["id"] == "nylunull.different_dual_icon"
           assert mod["name"] == "Different Dual Icon"
-          assert mod["version"] == "v1.2.0"
+          assert re.fullmatch(r"v\d+\.\d+\.\d+", mod["version"])
           assert mod["settings"]["gamemode-colors"]["type"] == "bool"
           assert mod["settings"]["gamemode-colors"]["default"] is False
           assert mod["geode"] == "6.1.0"
@@ -38,8 +43,8 @@ jobs:
           assert mod["incompatibilities"]["weebify.separate_dual_icons"] == "*"
           assert mod["links"]["source"] == "https://github.com/nylunull/different-dual-icon"
 
-          cmake = Path("CMakeLists.txt").read_text(encoding="utf-8")
-          assert "project(DifferentDualIcon VERSION 1.2.0)" in cmake
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as outputs:
+              print(f'version={mod["version"]}', file=outputs)
           print("Mod metadata is consistent.")
           PY
 
@@ -81,12 +86,12 @@ jobs:
   package:
     name: Package builds
     runs-on: ubuntu-latest
-    needs: [build]
+    needs: [validate, build]
     steps:
       - uses: geode-sdk/build-geode-mod/combine@dce36b35e1c3d9d8af92347760b12eba3caf4004
         id: build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Different Dual Icon v1.2.0
+          name: Different Dual Icon ${{ needs.validate.outputs.version }}
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error

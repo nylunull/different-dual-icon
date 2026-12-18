@@ -27,7 +27,9 @@ namespace sdi {
         }
 
         void exit(bool triggeredByP2, bool enabled) {
-            if (triggeredByP2 && enabled && allowExitSwap) m_swapped = !m_swapped;
+            if (triggeredByP2 && enabled && allowExitSwap) {
+                m_swapped = !m_swapped;
+            }
         }
     };
 }

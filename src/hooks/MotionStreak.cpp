@@ -4,7 +4,7 @@
 using namespace geode::prelude;
 
 class $modify(SDINormalStreak, CCMotionStreak) {
-    static void onModify(auto& self) {
+    static void onModify(auto &self) {
         (void)self.setHookPriority("CCMotionStreak::update", Priority::LatePre);
     }
 
@@ -12,14 +12,16 @@ class $modify(SDINormalStreak, CCMotionStreak) {
         if (m_bStroke) {
             if (auto layer = GJBaseGameLayer::get()) {
                 auto sdi = SDIHelper::get();
-                bool swapped = sdi->dualState.kitsSwapped();
-                auto player = layer->m_player2;
-                if (player && player->m_regularTrail == this && player->isVanillaPlayer()) {
-                    sdi->updateNormalStreakColor(player, true);
+                bool swapped = sdi -> dualState.kitsSwapped();
+                auto player = layer -> m_player2;
+
+                if (player && player -> m_regularTrail == this && player -> isVanillaPlayer()) {
+                    sdi -> updateNormalStreakColor(player, true);
                 } else if (swapped) {
-                    player = layer->m_player1;
-                    if (player && player->m_regularTrail == this && player->isVanillaPlayer()) {
-                        sdi->updateNormalStreakColor(player, false);
+                    player = layer -> m_player1;
+
+                    if (player && player -> m_regularTrail == this && player -> isVanillaPlayer()) {
+                        sdi -> updateNormalStreakColor(player, false);
                     }
                 }
             }

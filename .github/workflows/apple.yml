@@ -42,6 +42,6 @@ jobs:
         id: build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Different Dual Icon v1.2.0 Apple
+          name: Different Dual Icon Apple
           path: ${{ steps.build.outputs.build-output }}
           if-no-files-found: error

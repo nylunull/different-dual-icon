@@ -1,11 +1,17 @@
 # Changelog
 
-## v1.2.0
+## v1.2.0 - 2026-12-17
 
-- Set primary, secondary and glow colors and toggle glow independently for each mode and player. Enable **Per-Gamemode Colors** from the mod settings.
-- Open the mod settings from the gear in Dual Icon Tools. Click a player preview to set the active kit and copy direction.
-- Include mode palettes in kit copy, swap, reset, undo and paired Icon Save presets.
+### Added
+
+- Customize primary, secondary and glow colors for each mode and player, with an independent glow toggle through **Per-Gamemode Colors**.
 - Read effective colors for a specific mode through the v2 palette API.
+
+### Changed
+
+- Open mod settings from the gear in Dual Icon Tools. Click a player preview to choose the active kit and copy direction.
+- Preserve mode palettes when copying, swapping, resetting or undoing kits and in paired Icon Save presets.
+- Refresh the screenshots for the Icon Kit and Dual Icon Tools.
 
 ## v1.1.2
 

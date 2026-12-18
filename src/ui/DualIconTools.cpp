@@ -494,8 +494,7 @@ class DualIconTools : public ToolsPopup {
             control(m_mainLayer, swap, {width / 2.f, 209.f}, {35.f, 35.f}, "swap-kits",
                     [](auto) { sdi::kits::swap(); });
         }
-        if (auto gear = CCSprite::createWithSpriteFrameName("geode"
-                                                            ".loader/settings.png")) {
+        if (auto gear = CCSprite::createWithSpriteFrameName("geode.loader" "/" "settings.png")) {
             auto face = CircleButtonSprite::create(gear, CircleBaseColor::DarkPurple, CircleBaseSize::Medium);
             auto settings =
                 control(m_mainLayer, face, {width - 3.f, m_size.height - 3.f}, m_closeBtn->getScaledContentSize(),

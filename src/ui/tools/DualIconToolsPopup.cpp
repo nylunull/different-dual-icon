@@ -65,7 +65,7 @@ namespace sdi::ui::tools {
             control(m_mainLayer, swap, {width / 2.f, 209.f}, {35.f, 35.f}, "swap-kits", [](auto) { sdi::kits::swap(); });
         }
 
-        auto gearName = std::string("geode" ".loader/settings.png");
+        auto gearName = std::string("geode.loader" "/" "settings.png");
         auto gear = gearName.empty() ? nullptr : CCSpriteFrameCache::get() -> spriteFrameByName(gearName.c_str());
         auto face = gear ? createGeodeCircleButton(CCSprite::createWithSpriteFrame(gear)) : nullptr;
         auto openSettings = [](auto) { geode::openSettingsPopup(Mod::get(), false); };

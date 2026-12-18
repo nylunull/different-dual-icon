@@ -157,6 +157,11 @@ class $modify(MyPlayerObject, PlayerObject) {
 
         bool wasDashing = m_isDashing;
         PlayerObject::update(delta);
+        hideStaticIconInAnimatedMode();
+
+        if (m_isDart && sdi -> dualState.kitsSwapped()) {
+            sdi -> updateWaveTrailColor(this);
+        }
 
         if (sdi::kits::modeColorsEnabled() && wasDashing && !m_isDashing) {
             sdi -> setPlayerColors(this, secondPlayer);
@@ -291,11 +296,42 @@ class $modify(MyPlayerObject, PlayerObject) {
         sdi::applyAnimatedIcon(this, m_robotSprite, m_robotBatchNode, IconType::Robot, target, m_isRobot, [this](int icon) { PlayerObject::createRobot(icon); });
     }
 
+    void hideStaticIconInAnimatedMode() {
+        GJRobotSprite *animated = m_isSpider ? m_spiderSprite : (m_isRobot ? m_robotSprite : nullptr);
+
+        if (!animated || !animated -> isVisible()) {
+            return;
+        }
+
+        auto batch = m_isSpider ? m_spiderBatchNode : m_robotBatchNode;
+
+        if (!batch || !batch -> getParent() || !batch -> isVisible()) {
+            return;
+        }
+
+        // The static icon remains the ghost trail's source in these modes.
+        // Its artwork and separate glow must stay hidden behind the animated sprite.
+        for (auto layer : {m_iconSprite, m_iconGlow}) {
+            if (layer && layer -> isVisible()) {
+                layer -> setVisible(false);
+            }
+        }
+    }
+
     void toggleRobotMode(bool enable, bool noEffects) {
+        auto slot = localKitSlot();
+        auto sdi = SDIHelper::get();
+
+        if (slot && enable && !m_isRobot) {
+            createRobot(sdi -> iconFrame(IconType::Robot, *slot));
+        }
+
         PlayerObject::toggleRobotMode(enable, noEffects);
 
-        if (enable && m_isRobot && isVanillaPlayer()) {
-            SDIHelper::get() -> setPlayerAppearance(this, isPlayer2());
+        if (slot && enable && m_isRobot) {
+            sdi -> setPlayerColors(this, *slot);
+            sdi -> setPlayerGlow(this, *slot);
+            hideStaticIconInAnimatedMode();
         }
     }
 
@@ -311,10 +347,20 @@ class $modify(MyPlayerObject, PlayerObject) {
     }
 
     void toggleSpiderMode(bool enable, bool noEffects) {
+        auto slot = localKitSlot();
+        auto sdi = SDIHelper::get();
+
+        // Let GD start the portal animation on the final sprite and texture batch.
+        if (slot && enable && !m_isSpider) {
+            createSpider(sdi -> iconFrame(IconType::Spider, *slot));
+        }
+
         PlayerObject::toggleSpiderMode(enable, noEffects);
 
-        if (enable && m_isSpider && isVanillaPlayer()) {
-            SDIHelper::get() -> setPlayerAppearance(this, isPlayer2());
+        if (slot && enable && m_isSpider) {
+            sdi -> setPlayerColors(this, *slot);
+            sdi -> setPlayerGlow(this, *slot);
+            hideStaticIconInAnimatedMode();
         }
     }
 

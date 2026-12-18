@@ -1,86 +1,57 @@
+#include "../SDIHelper.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GhostTrailEffect.hpp>
 
 using namespace geode::prelude;
 
-namespace {
-    void copySprite(CCSprite *source, CCNode *snapshot, CCAffineTransform const &worldToLayer) {
-        auto frame = source -> getTexture() ? source -> displayFrame() : nullptr;
-        auto copy = frame ? CCSprite::createWithSpriteFrame(frame) : nullptr;
-
-        if (!copy) {
-            return;
-        }
-
-        copy -> setAnchorPoint({0.f, 0.f});
-        copy -> setAdditionalTransform(CCAffineTransformConcat(source -> nodeToWorldTransform(), worldToLayer));
-        copy -> setFlipX(source -> isFlipX());
-        copy -> setFlipY(source -> isFlipY());
-        copy -> setColor(source -> getColor());
-        copy -> setBlendFunc(source -> getBlendFunc());
-        snapshot -> addChild(copy);
-    }
-
-    void copyParts(CCNode *node, CCNode *snapshot, CCAffineTransform const &worldToLayer, bool isRoot = false) {
-        if (!isRoot && !node -> isVisible()) {
-            return;
-        }
-        node -> sortAllChildren();
-        auto children = node -> getChildren();
-
-        if (children) {
-            for (auto child : CCArrayExt<CCNode *>(children)) {
-                if (child -> getZOrder() >= 0) {
-                    break;
-                }
-                copyParts(child, snapshot, worldToLayer);
-            }
-        }
-        // The animation containers carry transforms. Their children render the parts.
-        if (!isRoot && !typeinfo_cast<CCPartAnimSprite *>(node)) {
-            if (auto sprite = typeinfo_cast<CCSprite *>(node)) {
-                copySprite(sprite, snapshot, worldToLayer);
-            }
-        }
-        if (children) {
-            for (auto child : CCArrayExt<CCNode *>(children)) {
-                if (child -> getZOrder() >= 0) {
-                    copyParts(child, snapshot, worldToLayer);
-                }
-            }
-        }
-    }
-}
-
 class $modify(SDIAnimatedGhostTrail, GhostTrailEffect) {
     void trailSnapshot(float dt) {
         auto player = m_playerObject;
+        auto target = m_iconSprite;
 
-        if (!player || player -> m_ghostTrail != this || !player -> isVanillaPlayer() || (!player -> m_isSpider && !player -> m_isRobot)) {
+        if (!player || player -> m_ghostTrail != this || !player -> isVanillaPlayer() || (!player -> m_isRobot && !player -> m_isSpider) || !target) {
             return GhostTrailEffect::trailSnapshot(dt);
         }
 
-        GJRobotSprite *animatedIcon = player -> m_isSpider ? player -> m_spiderSprite : player -> m_robotSprite;
-        CCNode *layer = m_objectLayer ? static_cast<CCNode *>(m_objectLayer) : player -> getParent();
+        bool spider = player -> m_isSpider;
 
-        if (!animatedIcon || !layer) {
-            return;
+        auto type = spider ? IconType::Spider : IconType::Robot;
+
+        int id = std::clamp(SDIHelper::get() -> iconFrame(type, player -> isPlayer2()), 1, spider ? 69 : 68);
+
+        auto name = fmt::format("{}_{:02}_01_001.png", spider ? "spider" : "robot", id);
+
+        auto frame = CCSpriteFrameCache::sharedSpriteFrameCache() -> spriteFrameByName(name.c_str());
+
+        if (!frame) {
+            return GhostTrailEffect::trailSnapshot(dt);
         }
 
-        auto snapshot = CCNodeRGBA::create();
+        // GD's hidden icon can reference the atlas of the globally selected icon.
+        // Supply the kit's frame on a standalone sprite without changing the live target.
+        auto source = CCSprite::createWithSpriteFrame(frame);
 
-        if (!snapshot) {
-            return;
-        }
-        copyParts(animatedIcon, snapshot, layer -> worldToNodeTransform(), true);
-
-        if (!snapshot -> getChildrenCount()) {
-            return;
+        if (!source) {
+            return GhostTrailEffect::trailSnapshot(dt);
         }
 
-        snapshot -> setCascadeOpacityEnabled(true);
-        snapshot -> setOpacity(static_cast<GLubyte>(std::clamp(m_opacity, 0.f, 255.f)));
-        layer -> addChild(snapshot, player -> getZOrder() - 1);
-        snapshot -> runAction(CCSequence::create(CCFadeTo::create(std::max(m_fadeInterval, 0.f), 0), CCRemoveSelf::create(), nullptr));
+        source -> setScaleX(target -> getScaleX());
+
+        // GD also applies the player's sprite flip and the sign of its Y scale.
+        // Account for both so the final ghost follows either player's gravity.
+        bool nativeFlip = player -> isFlipY() != (player -> getScaleY() < 0.f);
+        source -> setScaleY(std::copysign(target -> getScaleY(), player -> m_isUpsideDown != nativeFlip ? -1.f : 1.f));
+
+        if (source -> getScaleX() && source -> getScaleY()) {
+            // The native snapshot reads scale separately and transforms its position offset.
+            source -> setAdditionalTransform(CCAffineTransformConcat(
+                CCAffineTransformInvert(source -> nodeToParentTransform()),
+                target -> nodeToWorldTransform()
+            ));
+        }
+
+        m_iconSprite = source;
+        GhostTrailEffect::trailSnapshot(dt);
+        m_iconSprite = target;
     }
 };

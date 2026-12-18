@@ -80,8 +80,14 @@ namespace sdi {
 
         if (sprite) {
             sprite -> setPosition(position);
-            sprite -> setScaleX(scaleX);
-            sprite -> setScaleY(scaleY);
+            // GD animates the Spider sprite's local scale during teleports.
+            // Rebuilding the sprite discards that action, so restoring the old
+            // scale would freeze it mid-animation. GD applies mini size to the player.
+            if (type != IconType::Spider) {
+                sprite -> setScaleX(scaleX);
+                sprite -> setScaleY(scaleY);
+            }
+
             sprite -> setRotation(rotation);
             sprite -> setFlipX(flipX);
             sprite -> setFlipY(flipY);

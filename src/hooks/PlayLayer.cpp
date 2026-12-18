@@ -56,6 +56,11 @@ class $modify(PlayLayer) {
         state.setKitsSwapped(false);
         m_fields -> loadedCheckpoint = false;
         PlayLayer::resetLevel();
+
+        // A restart can reuse the existing players without calling setupStreak.
+        // At this point a checkpoint has already restored its saved kit assignment.
+        sdi -> setupNormalStreak(m_player1, false);
+        sdi -> setupNormalStreak(m_player2, true);
         state.allowExitSwap = allowExitSwap;
         sdi::appearance::queueUpdate();
 
@@ -69,7 +74,6 @@ class $modify(PlayLayer) {
         if (!player || !player -> isVanillaPlayer() || sdi -> getTrail(true) != 6 || player -> m_isDart || player -> m_isHidden || player -> m_isDead || !player -> isVisible()) {
             return;
         }
-        sdi -> setupNormalStreak(player, true);
         auto trail = player -> m_regularTrail;
 
         if (trail && trail -> getParent() && !trail -> m_bStroke) {

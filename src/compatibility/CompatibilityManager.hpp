@@ -13,4 +13,8 @@ namespace sdi::compatibility {
     }
 
     bool overridesWaveColor(bool isPlayer2);
+
+    std::optional<cocos2d::ccColor3B> customWaveColor(bool kitP2, double time);
+
+    void applySwappedWaveBlend(HardStreak *trail, bool kitP2, cocos2d::ccColor3B color);
 }

@@ -59,10 +59,11 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         }
         GJBaseGameLayer::resetPlayer();
         auto sdi = SDIHelper::get();
-        // setupStreak already runs through the PlayerObject hook during the reset.
-        // Only reapply the icons and colors here to avoid rebuilding trails twice.
         sdi -> setPlayerAppearance(this -> m_player1, false);
         sdi -> setPlayerAppearance(this -> m_player2, true);
+        // The reset can keep the streak node from the previous kit.
+        sdi -> setupNormalStreak(m_player1, false);
+        sdi -> setupNormalStreak(m_player2, true);
         restoreDualEffects();
         SDIHelper::repairGhostTrail(m_player1);
 

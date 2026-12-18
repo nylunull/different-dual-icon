@@ -56,24 +56,41 @@ void SDIHelper::updateNormalStreakColor(PlayerObject *player, bool isP2) {
 void SDIHelper::updateWaveTrailColor(PlayerObject *player) {
     if (player -> m_waveTrail && player -> isVanillaPlayer()) {
         bool isP2 = player -> isPlayer2();
-        // Let Custom Wave Trail draw its fixed color or animated RGB for this slot.
-        if (sdi::compatibility::overridesWaveColor(isP2)) {
+        bool swapped = dualState.kitsSwapped();
+        auto kit = dualState.kitFor(isP2);
+
+        // Custom Wave Trail uses the native player slot, which only matches the kit before a swap.
+        if (!swapped && sdi::compatibility::overridesWaveColor(isP2)) {
             return;
         }
 
-        auto gm = GameManager::get();
-        // GD uses the primary color by default and the secondary color when switched.
-        bool useSecondary = gm -> getGameVariable("0096");
-        auto palette = sdi::kits::resolvePalette(dualState.kitFor(isP2), IconType::Wave);
-        auto color = gm -> colorForIdx(useSecondary ? palette.secondary : palette.primary);
+        bool kitP2 = kit == sdi::KitSlot::P2;
+        auto custom = swapped ? sdi::compatibility::customWaveColor(kitP2, player -> m_totalTime) : std::nullopt;
+        ccColor3B color;
+
+        if (custom) {
+            color = *custom;
+        } else {
+            auto gm = GameManager::get();
+            auto palette = sdi::kits::resolvePalette(kit, IconType::Wave);
+            color = gm -> colorForIdx(gm -> getGameVariable("0096") ? palette.secondary : palette.primary);
+        }
 
         if (player -> m_waveTrail -> getColor() != color) {
             player -> m_waveTrail -> setColor(color);
+        }
+
+        if (swapped) {
+            sdi::compatibility::applySwappedWaveBlend(player -> m_waveTrail, kitP2, color);
         }
     }
 }
 
 void SDIHelper::setupNormalStreak(PlayerObject *player, bool isP2) {
+    if (!player || !player -> isVanillaPlayer()) {
+        return;
+    }
+
     auto trail = player -> m_regularTrail;
 
     if (!trail) {

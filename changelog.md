@@ -6,6 +6,10 @@
 
 - Make the Danger Zone whole-kit copy follow the active player. With P2 active, the label and confirmation show P2 to P1, and the action copies P2's saved kit to P1.
 
+### Changed
+
+- Refresh the Icon Kit and Dual Icon Tools screenshots.
+
 ## v1.3.0 - 2026-12-19
 
 ### Added

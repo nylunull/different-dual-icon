@@ -1,4 +1,5 @@
 #include "IconSave.hpp"
+#include "ExternalIconActions.hpp"
 #include "../core/KitManagement.hpp"
 #include "CompatibilityManager.hpp"
 #include "../core/KitStorage.hpp"
@@ -129,6 +130,12 @@ namespace {
 
 class $modify(SDIIconSaveButton, CCMenuItemSpriteExtra) {
     void activate() {
+        if (sdi::compatibility::applyExternalIconAction(this, m_pListener, [](auto button) {
+            button -> CCMenuItemSpriteExtra::activate();
+        })) {
+            return;
+        }
+
         auto mod = sdi::compatibility::loadedIconSave();
 
         if (!sdi::compatibility::supportsDualPresets(mod) || !m_pListener) {

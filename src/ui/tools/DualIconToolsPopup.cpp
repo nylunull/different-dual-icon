@@ -23,10 +23,24 @@ namespace sdi::ui::tools {
         }
     }
 
-    bool DualIconTools::init(GJGarageLayer *garage, sdi::kits::KitHistory &history, IconType p2Mode, sdi::ui::SelectGaragePreview selectPreview) {
-        auto width = std::min(476.f, CCDirector::get() -> getWinSize().width - 44.f);
+    ccColor4B DualIconTools::captionFill() const {
+        return isGeodeTheme() ? ccColor4B{24, 22, 33, 255} : ccColor4B{47, 29, 15, 255};
+    }
 
-        if (!ToolsPopup::init(width, 280.f)) {
+    void DualIconTools::updatePinnedTitle(float) {
+        auto rise = std::clamp(m_list -> getScrollFromTop() - m_dangerOffset, 0.f, captionHeight);
+        auto centerY = captionHeight / 2.f;
+        m_managementTitle -> setPositionY(centerY + rise);
+        m_dangerTitle -> setPositionY(centerY + rise - captionHeight);
+    }
+
+    bool DualIconTools::init(GJGarageLayer *garage, sdi::kits::KitHistory &history, sdi::ui::SelectGaragePreview selectPreview) {
+        auto winSize = CCDirector::get() -> getWinSize();
+        auto width = std::min(476.f, winSize.width - 44.f);
+
+        constexpr float height = 280.f;
+
+        if (!ToolsPopup::init(width, height)) {
             return false;
         }
 
@@ -38,7 +52,6 @@ namespace sdi::ui::tools {
         m_garage = garage;
         m_selectPreview = std::move(selectPreview);
         m_history = &history;
-        m_p2Mode = p2Mode;
 
         auto stripWidth = std::min(width - 48.f, 316.f);
         auto previewStrip = panel({stripWidth, 58.f}, 72);
@@ -48,10 +61,15 @@ namespace sdi::ui::tools {
         }
 
         previewStrip -> setID("kit-preview-strip"_spr);
-        previewStrip -> setPosition({width / 2.f, 211.f});
+
+        constexpr float previewY = 211.f;
+
+        previewStrip -> setPosition({width / 2.f, previewY});
+
         m_mainLayer -> addChild(previewStrip);
 
         auto secondActive = Mod::get() -> getSavedValue<bool>("2pselected", false);
+
         m_copySource = secondActive ? KitSlot::P2 : KitSlot::P1;
         m_p1 = addPreview(previewStrip, stripWidth * 0.25f, KitSlot::P1);
         m_p2 = addPreview(previewStrip, stripWidth * 0.75f, KitSlot::P2);
@@ -62,7 +80,7 @@ namespace sdi::ui::tools {
 
         if (auto sprite = CCSprite::createWithSpriteFrameName("GJ_2PSwapBtn.png"_spr)) {
             auto swap = createGeodeCircleButton(sprite, 1.f, CircleBaseSize::Medium);
-            control(m_mainLayer, swap, {width / 2.f, 209.f}, {35.f, 35.f}, "swap-kits", [](auto) { sdi::kits::swap(); });
+            control(m_mainLayer, swap, {width / 2.f, previewY - 2.f}, {35.f, 35.f}, "swap-kits", [](auto) { sdi::kits::swap(); });
         }
 
         auto loaderMod = Loader::get() -> getInstalledMod("geode.loader");
@@ -90,29 +108,21 @@ namespace sdi::ui::tools {
         refreshKits();
 
         CCSize listSize{width - 62.f, viewportHeight};
+
         auto listCenter = CCPoint{width / 2.f - 6.f, 90.f};
-        auto blockCenter = listCenter + CCPoint{0.f, captionHeight / 2.f};
-        auto blockSize = listSize + CCSize{0.f, captionHeight};
-        auto background = panel(blockSize, 69);
+        auto panelSize = listSize + CCSize{0.f, captionHeight};
+        auto panelCenter = listCenter + CCPoint{0.f, captionHeight / 2.f};
+        auto background = panel(panelSize, 69);
 
-        if (!background) {
-            return false;
-        }
-
-        background -> setPosition(blockCenter);
-        m_mainLayer -> addChild(background);
-
-        auto caption = CCLayerColor::create({0, 0, 0, 64}, listSize.width, captionHeight);
-
-        caption -> setPosition({listCenter.x - listSize.width / 2.f, listCenter.y + listSize.height / 2.f});
-        m_mainLayer -> addChild(caption);
-
-        label(caption, "KIT MANAGEMENT", {13.f, captionHeight / 2.f}, 0.32f, true) -> setColor(headingColor);
         m_list = ScrollLayer::create(listSize);
+        auto caption = CCLayerColor::create(captionFill(), listSize.width, captionHeight);
 
-        if (!m_list) {
+        if (!background || !m_list || !caption) {
             return false;
         }
+
+        background -> setPosition(panelCenter);
+        m_mainLayer -> addChild(background);
 
         m_list -> setID("kit-settings-list"_spr);
         m_list -> setPosition(listCenter);
@@ -120,10 +130,26 @@ namespace sdi::ui::tools {
         m_list -> setStealingTouches(true);
         m_mainLayer -> addChild(m_list);
 
-        auto borders = createGeodeListBorders(blockSize);
+        caption -> setID("kit-settings-pinned-title"_spr);
+        caption -> setPosition({listCenter.x - listSize.width / 2.f, listCenter.y + listSize.height / 2.f});
+        m_mainLayer -> addChild(caption);
 
-        if (borders) {
-            borders -> setPosition(blockCenter);
+        auto stencil = CCLayerColor::create({255, 255, 255, 255}, listSize.width, captionHeight);
+        auto titles = stencil ? CCClippingNode::create(stencil) : nullptr;
+
+        if (!titles) {
+            return false;
+        }
+
+        caption -> addChild(titles);
+
+        m_managementTitle = label(titles, "KIT MANAGEMENT", {13.f, captionHeight / 2.f}, 0.32f, true);
+        m_managementTitle -> setColor(headingColor);
+        m_dangerTitle = label(titles, "DANGER ZONE", {13.f, -captionHeight / 2.f}, 0.32f, true);
+        m_dangerTitle -> setColor(dangerHeadingColor);
+
+        if (auto borders = createGeodeListBorders(panelSize)) {
+            borders -> setPosition(panelCenter);
             m_mainLayer -> addChild(borders);
         }
 
@@ -136,8 +162,13 @@ namespace sdi::ui::tools {
         m_scrollbar -> setID("kit-settings-scrollbar"_spr);
         m_scrollbar -> setPosition({listCenter.x + listSize.width / 2.f + 10.f, listCenter.y});
         m_mainLayer -> addChild(m_scrollbar);
+
         rebuildList();
+
         m_list -> scrollToTop();
+
+        updatePinnedTitle(0.f);
+        schedule(schedule_selector(DualIconTools::updatePinnedTitle));
 
         m_listener = sdi::kits::AppearanceChanged{}.listen([this] {
             refreshKits();
@@ -147,10 +178,10 @@ namespace sdi::ui::tools {
         return true;
     }
 
-    DualIconTools *DualIconTools::create(GJGarageLayer *garage, sdi::kits::KitHistory &history, IconType p2Mode, sdi::ui::SelectGaragePreview selectPreview) {
+    DualIconTools *DualIconTools::create(GJGarageLayer *garage, sdi::kits::KitHistory &history, sdi::ui::SelectGaragePreview selectPreview) {
         auto popup = new DualIconTools();
 
-        if (popup -> init(garage, history, p2Mode, std::move(selectPreview))) {
+        if (popup -> init(garage, history, std::move(selectPreview))) {
             popup -> autorelease();
 
             return popup;

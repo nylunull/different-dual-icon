@@ -1,5 +1,6 @@
 #pragma once
 #include "ModePalette.hpp"
+#include <string>
 
 namespace sdi {
     struct IconKit {
@@ -20,9 +21,13 @@ namespace sdi {
         int glowColor = 0;
         bool glow = false;
         bool explode = false;
+
         ModePalettes palettes{};
 
-        bool operator==(IconKit const &) const = default;
+        std::array<std::string, 12> customIcons{};
+
+        bool operator == (IconKit const &) const = default;
+
         int resolvedGlowColor() const {
             return glowColor == -1 ? secondary : glowColor;
         }

@@ -1,12 +1,11 @@
 #include "DualIconToolsPopup.hpp"
 #include "../components/IconPreview.hpp"
+#include "../../compatibility/MoreIcons.hpp"
 #include <algorithm>
 
 namespace sdi::ui::tools {
     IconType DualIconTools::modeFor(KitSlot slot) const {
-        auto mode = slot == KitSlot::P1 ? GameManager::get() -> m_playerIconType : m_p2Mode;
-
-        return sdi::kits::frame(mode) ? mode : IconType::Cube;
+        return sdi::kits::garagePreviewMode(slot);
     }
 
     void DualIconTools::selectPreview(KitSlot slot) {
@@ -28,6 +27,7 @@ namespace sdi::ui::tools {
         auto frame = sdi::kits::frame(mode);
 
         preview -> updatePlayerFrame(kit.*frame, mode);
+        sdi::compatibility::renderCustomIcon(preview, mode, sdi::kits::customIcon(slot, mode, true));
 
         sdi::ui::applyPalette(preview, sdi::kits::resolvePalette(slot, mode));
 
@@ -42,6 +42,7 @@ namespace sdi::ui::tools {
                 center -= CCPoint{bounds.getMidX(), bounds.getMidY()} * scale;
             }
         }
+
         preview -> setScale(scale);
         preview -> setPosition(center);
     }
@@ -52,7 +53,9 @@ namespace sdi::ui::tools {
 
         for (size_t i = 0; i < m_previewHeadings.size(); ++i) {
             auto slot = static_cast<KitSlot>(i);
+
             bool active = slot == m_copySource;
+
             auto heading = m_previewHeadings[i];
             auto title = active ? fmt::format("{}  Active", playerName(slot)) : std::string(playerName(slot));
 

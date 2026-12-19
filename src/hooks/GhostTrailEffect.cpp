@@ -1,4 +1,5 @@
 #include "../SDIHelper.hpp"
+#include "../compatibility/MoreIcons.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/modify/GhostTrailEffect.hpp>
 
@@ -17,13 +18,19 @@ class $modify(SDIAnimatedGhostTrail, GhostTrailEffect) {
 
         auto type = spider ? IconType::Spider : IconType::Robot;
 
-        int id = std::clamp(SDIHelper::get() -> iconFrame(type, player -> isPlayer2()), 1, spider ? 69 : 68);
+        auto helper = SDIHelper::get();
+
+        if (sdi::compatibility::hasCustomIcon(player)) {
+            return GhostTrailEffect::trailSnapshot(dt);
+        }
+
+        int id = std::clamp(helper -> iconFrame(type, player -> isPlayer2()), 1, spider ? 69 : 68);
 
         auto name = fmt::format("{}_{:02}_01_001.png", spider ? "spider" : "robot", id);
 
         auto frame = CCSpriteFrameCache::sharedSpriteFrameCache() -> spriteFrameByName(name.c_str());
 
-        if (!frame) {
+        if (!frame || frame -> isUsingFallback()) {
             return GhostTrailEffect::trailSnapshot(dt);
         }
 

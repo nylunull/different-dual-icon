@@ -1,4 +1,5 @@
 #include "../core/KitStorage.hpp"
+#include "../compatibility/MoreIcons.hpp"
 #include <Geode/Geode.hpp>
 #include <Geode/loader/Dispatch.hpp>
 #include <Geode/modify/ProfilePage.hpp>
@@ -22,12 +23,13 @@ class $modify(MyProfilePage, ProfilePage) {
             char const *nodeID;
             IconType type;
         };
+
         static constexpr Icon icons[] = {
-            {"player-icon", IconType::Cube},       {"player-ship", IconType::Ship},
-            {"player-ball", IconType::Ball},       {"player-ufo", IconType::Ufo},
-            {"player-wave", IconType::Wave},       {"player-robot", IconType::Robot},
-            {"player-spider", IconType::Spider},   {"player-swing", IconType::Swing},
-            {"player-jetpack", IconType::Jetpack},
+            { "player-icon", IconType::Cube },       { "player-ship", IconType::Ship },
+            { "player-ball", IconType::Ball },       { "player-ufo", IconType::Ufo },
+            { "player-wave", IconType::Wave },       { "player-robot", IconType::Robot },
+            { "player-spider", IconType::Spider },   { "player-swing", IconType::Swing },
+            { "player-jetpack", IconType::Jetpack },
         };
 
         auto gm = GameManager::get();
@@ -41,6 +43,7 @@ class $modify(MyProfilePage, ProfilePage) {
             }
 
             auto player = findFirstChildRecursive<SimplePlayer>(node, [](auto *) { return true; });
+
             if (!player) {
                 continue;
             }
@@ -49,7 +52,12 @@ class $modify(MyProfilePage, ProfilePage) {
                 player -> updatePlayerFrame(kit.*member, icon.type);
             }
 
+            auto slot = secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
+
+            sdi::compatibility::renderCustomIcon(player, icon.type, sdi::kits::customIcon(slot, icon.type, true));
+
             auto palette = sdi::kits::resolvePalette(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1, icon.type);
+
             player -> setColor(gm -> colorForIdx(palette.primary));
             player -> setSecondColor(gm -> colorForIdx(palette.secondary));
             player -> enableCustomGlowColor(gm -> colorForIdx(palette.glowColor));
@@ -68,6 +76,7 @@ class $modify(MyProfilePage, ProfilePage) {
         }
 
         m_fields -> secondPlayer = !toggler -> isOn();
+
         updateIcons(menu, m_fields -> secondPlayer);
         Dispatch<ProfilePage *, bool>("nylunull.different_dual_icon/profile-appearance-v1").send(this, m_fields -> secondPlayer);
     }
@@ -104,6 +113,7 @@ class $modify(MyProfilePage, ProfilePage) {
             m_fields -> leftMenuPositionY = menu -> getPositionY();
         }
         auto originalHeight = m_fields -> leftMenuHeight;
+
         menu -> setContentHeight(originalHeight * 2.f);
         menu -> setPositionY(m_fields -> leftMenuPositionY - originalHeight / 2.f);
 
@@ -127,6 +137,7 @@ class $modify(MyProfilePage, ProfilePage) {
         on -> setScale(0.7f);
 
         auto newToggler = CCMenuItemToggler::create(off, on, this, menu_selector(MyProfilePage::on2PToggle));
+
         newToggler -> setID("2p-toggler"_spr);
         newToggler -> toggle(m_fields -> secondPlayer);
 

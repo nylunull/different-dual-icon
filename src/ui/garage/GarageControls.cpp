@@ -5,6 +5,7 @@ namespace sdi::ui {
 
     void addCursorLabel(CCSprite *cursor, bool secondPlayer, std::string const &id) {
         auto label = CCLabelBMFont::create(secondPlayer ? "P2" : "P1", "bigFont.fnt");
+
         if (!label) {
             return;
         }

@@ -4,7 +4,7 @@
 namespace sdi::ui {
     using SelectGaragePreview = geode::Function<void(KitSlot, IconType)>;
 
-    void openDualIconTools(GJGarageLayer *garage, kits::KitHistory &history, IconType p2Mode, SelectGaragePreview selectPreview);
+    void openDualIconTools(GJGarageLayer *garage, kits::KitHistory &history, SelectGaragePreview selectPreview);
 
     void offerInitialCopy();
 

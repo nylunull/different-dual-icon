@@ -22,7 +22,7 @@ namespace sdi {
         std::optional<int> glowColor;
         std::optional<bool> glow;
 
-        bool operator==(ModePalette const &) const = default;
+        bool operator == (ModePalette const &) const = default;
     };
 
     using ModePalettes = std::array<ModePalette, modeKeys.size()>;
@@ -33,7 +33,7 @@ namespace sdi {
         int glowColor;
         bool glow;
 
-        bool operator==(Palette const &) const = default;
+        bool operator == (Palette const &) const = default;
     };
 
     constexpr Palette withOverrides(Palette base, ModePalette const &mode) {
@@ -57,8 +57,7 @@ namespace sdi {
         if (glow) {
             own.glow = p1.glow;
             own.glowColor = p1.glowColor == -1 ? p1.secondary : p1.glowColor;
-        }
-        else if (own.glowColor == -1) {
+        } else if (own.glowColor == -1) {
             own.glowColor = own.secondary;
         }
 

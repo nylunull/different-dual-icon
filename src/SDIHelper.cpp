@@ -1,4 +1,5 @@
 #include "SDIHelper.hpp"
+#include "compatibility/MoreIcons.hpp"
 #include "core/KitStorage.hpp"
 
 SDIHelper *SDIHelper::get() {
@@ -92,6 +93,12 @@ void SDIHelper::setPlayerAppearance(PlayerObject *player, bool isP2) {
 
     } else if (!useDefaultMini) {
         player -> updatePlayerFrame(iconFrame(IconType::Cube, isP2));
+    }
+
+    auto mode = playerMode(player);
+
+    if (!useDefaultMini) {
+        sdi::compatibility::renderCustomIcon(player, mode, sdi::kits::customIcon(dualState.kitFor(isP2), mode, true));
     }
 
     setPlayerColors(player, isP2);

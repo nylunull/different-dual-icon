@@ -5,7 +5,7 @@
 namespace sdi::ui::tools {
     CCLayerColor *DualIconTools::addRow(float &top, float height, unsigned char shade) {
         auto tint = isGeodeTheme() ? ccColor3B{14, 12, 23} : ccColor3B{38, 21, 10};
-        auto row = CCLayerColor::create({tint.r, tint.g, tint.b, shade}, m_list -> getContentWidth(), height);
+        auto row = CCLayerColor::create({tint.r, tint.g, tint.b, shade}, m_rows -> getContentWidth(), height);
 
         row -> setPosition({0.f, top - height});
 
@@ -40,7 +40,7 @@ namespace sdi::ui::tools {
         heading -> limitLabelWidth(width - (section == Section::Copy ? 85.f : 55.f), 0.34f, 0.24f);
 
         if (section == Section::Copy) {
-            constexpr auto description = "Copies the selected category once from the active player to the other player, replacing the destination's saved values. You will be asked to confirm. P2's active links stay enabled.";
+            constexpr auto description = "Copies the selected category once from the active player to the other player, replacing the destination's saved values. You will be asked to confirm. A full P1-to-P2 copy turns off P2 links.";
             infoButton(row, {width - 48.f, headerHeight / 2.f}, "copy-info", "Copy kits", description);
         }
 
@@ -76,7 +76,7 @@ namespace sdi::ui::tools {
         hintLabel -> setColor(secondaryText());
         hintLabel -> limitLabelWidth(hintRow -> getContentWidth() - 24.f, 0.33f, 0.27f);
 
-        for (size_t i = 0; i < categoryNames.size(); ++i) {
+        for (size_t i = m_copySource == KitSlot::P1 ? 1 : 0; i < categoryNames.size(); ++i) {
             auto row = addRow(top, copyRowHeight, i % 2 == 0 ? 30 : 65);
             auto width = row -> getContentWidth();
             auto title = label(row, categoryNames[i], {14.f, 21.f}, 0.36f, true);
@@ -99,7 +99,21 @@ namespace sdi::ui::tools {
         return CCSprite::createWithSpriteFrameName(linked ? "GJ_checkOn_001.png" : "GJ_checkOff_001.png");
     }
 
+    namespace {
+        bool fullKitLinked() {
+            auto values = sdi::kits::kitLinks();
+            return values == sdi::kits::fullKitLinks(true);
+        }
+    }
+
     void DualIconTools::refreshLinks() {
+        if (m_fullLinkCheck) {
+            if (auto face = checkSprite(fullKitLinked())) {
+                limitNodeSize(face, {23.f, 23.f}, 1.f, 0.f);
+                m_fullLinkCheck -> setDisplayNode(face);
+            }
+        }
+
         for (size_t i = 0; i < m_checks.size(); ++i) {
             if (!m_checks[i]) {
                 continue;
@@ -139,19 +153,73 @@ namespace sdi::ui::tools {
         hint -> limitLabelWidth(row -> getContentWidth() - 28.f, 0.30f, 0.20f);
     }
 
+    void DualIconTools::addDangerRows(float &top) {
+        auto fill = captionFill();
+        auto caption = addRow(top, captionHeight, fill.a);
+
+        caption -> setColor({fill.r, fill.g, fill.b});
+
+        label(caption, "DANGER ZONE", {13.f, captionHeight / 2.f}, 0.32f, true) -> setColor(dangerHeadingColor);
+
+        auto centerY = dangerRowHeight / 2.f;
+        auto copy = addRow(top, dangerRowHeight, 65);
+        auto width = copy -> getContentWidth();
+        auto copyTitle = label(copy, "Copy Entire P1 Kit to P2", {14.f, centerY}, 0.35f, true);
+
+        copyTitle -> limitLabelWidth(width - 130.f, 0.35f, 0.24f);
+
+        infoButton(copy, {width - 94.f, centerY}, "copy-entire-kit-info", "Copy Entire P1 Kit to P2",
+            "Replaces P2's saved icons in all nine modes, colors, glow and effects with P1's. Turns off P2 links so you can edit P2 separately afterwards. You will be asked to confirm.");
+        actionButton(copy, "Copy", nullptr, {width - 48.f, centerY}, optionButtonSize, GeodeButtonSprite::Delete,
+            "copy-entire-p1-kit", [](auto) { requestCopy(KitSlot::P1, kits::Category::All); }, true);
+
+        top -= dangerRowGap;
+
+        auto link = addRow(top, dangerRowHeight, 30);
+        auto linkTitle = label(link, "Link Entire Kit", {14.f, centerY}, 0.35f, true);
+
+        linkTitle -> limitLabelWidth(width - 85.f, 0.35f, 0.24f);
+
+        infoButton(link, {width - 48.f, centerY}, "sync-all-info", "Link Entire Kit",
+            "P2 follows P1's icons in all nine modes, colors, glow and effects while enabled. P2's own choices stay saved and return when you turn this off.");
+
+        m_fullLinkCheck = control(link, checkSprite(fullKitLinked()), {width - 21.f, centerY},
+            {23.f, 23.f}, "sync-all", [](auto) { sdi::kits::setFullLink(!fullKitLinked()); }, true);
+
+        top -= dangerRowGap;
+
+        auto reset = addRow(top, dangerRowHeight, 20);
+        auto description = label(reset, "Reset P2 Kit", {14.f, centerY}, 0.36f, true);
+
+        description -> limitLabelWidth(width - 130.f, 0.36f, 0.25f);
+
+        constexpr auto resetHelp = "Restore P2's saved icons, colors, glow and effects to their defaults. This also turns off all P2 links and color inversion. You will be asked to confirm.";
+
+        infoButton(reset, {width - 94.f, centerY}, "reset-info", "Reset P2 Kit", resetHelp);
+
+        actionButton(reset, "Reset", nullptr, {width - 48.f, centerY}, optionButtonSize, GeodeButtonSprite::Delete, "reset-p2", [](auto) {
+            requestReset();
+        }, true);
+    }
+
     void DualIconTools::rebuildList() {
         auto offset = m_list -> getScrollFromTop();
+        auto dangerOffset = offset - m_dangerOffset;
+        bool keepDangerPosition = m_rows && dangerOffset >= 0.f;
 
         m_list -> m_scrollDecay = 0.f;
         m_list -> m_scrolling = false;
         m_list -> unschedule(schedule_selector(CCScrollLayerExt::updateScrollDecay));
 
-        auto copyHeight = m_expanded[static_cast<size_t>(Section::Copy)] ? copyHintHeight + copyRowHeight *
-        categoryNames.size() : 0.f;
-
+        auto categories = categoryNames.size() - (m_copySource == KitSlot::P1 ? 1 : 0);
+        auto copyHeight = m_expanded[static_cast<size_t>(Section::Copy)] ? copyHintHeight + copyRowHeight * categories : 0.f;
         auto syncHeight = m_expanded[static_cast<size_t>(Section::Sync)] ? linkRowHeight * linkNames.size() + 25.f : 0.f;
-        auto expandedHeight = copyHeight + syncHeight;
-        auto height = 2.f * headerHeight + captionHeight + resetRowHeight + expandedHeight;
+        auto managementHeight = 2.f * headerHeight + copyHeight + syncHeight;
+        auto dangerHeight = 3.f * dangerRowHeight + 2.f * dangerRowGap;
+
+        // The inline red title can move fully through the header even when
+        // all Danger Zone actions fit below it.
+        auto height = managementHeight + captionHeight + std::max(viewportHeight, dangerHeight);
 
         const auto width = m_list -> getContentWidth();
 
@@ -160,9 +228,10 @@ namespace sdi::ui::tools {
         content -> stopAllActions();
 
         m_checks.fill(nullptr);
+        m_fullLinkCheck = nullptr;
 
         content -> removeAllChildrenWithCleanup(true);
-        content -> setContentSize({width, std::max(height, viewportHeight)});
+        content -> setContentSize({width, height});
 
         // Keep rows together so GenericContentLayer does not cull each row while scrolling.
         m_rows = CCNode::create();
@@ -187,31 +256,17 @@ namespace sdi::ui::tools {
             addSyncRows(top);
         }
 
-        auto dangerCaption = addRow(top, captionHeight, 64);
+        m_dangerOffset = content -> getContentHeight() - top;
+        addDangerRows(top);
 
-        dangerCaption -> setColor({0, 0, 0});
-
-        label(dangerCaption, "DANGER ZONE", {13.f, captionHeight / 2.f}, 0.32f, true) -> setColor({255, 133, 110});
-
-        {
-            auto centerY = resetRowHeight / 2.f;
-            auto reset = addRow(top, resetRowHeight, 20);
-            auto description = label(reset, "Reset P2 Kit", {14.f, centerY}, 0.36f, true);
-
-            description -> limitLabelWidth(width - 130.f, 0.36f, 0.25f);
-
-            constexpr auto resetHelp = "Restore P2's saved icons, colors, glow and effects to their defaults. Active links stay enabled. You will be asked to confirm.";
-
-            infoButton(reset, {width - 94.f, centerY}, "reset-info", "Reset P2 Kit", resetHelp);
-            actionButton(reset, "Reset", nullptr, {width - 48.f, centerY}, optionButtonSize, GeodeButtonSprite::Delete, "reset-p2", [](auto) {
-                requestReset();
-            }, true);
+        if (keepDangerPosition) {
+            offset = m_dangerOffset + dangerOffset;
         }
-
         m_scrollbar -> setVisible(height > viewportHeight);
         m_list -> scrollToFromTop(std::clamp(offset, 0.f, std::max(0.f, height - viewportHeight)));
 
         // Recalculate child visibility after the content layer is resized and positioned.
         content -> setPosition(content -> getPosition());
+        updatePinnedTitle(0.f);
     }
 }

@@ -5,8 +5,8 @@
 
 using namespace geode::prelude;
 
-void sdi::ui::openDualIconTools(GJGarageLayer *garage, kits::KitHistory &history, IconType p2Mode, SelectGaragePreview selectPreview) {
-    if (auto popup = tools::DualIconTools::create(garage, history, p2Mode, std::move(selectPreview))) {
+void sdi::ui::openDualIconTools(GJGarageLayer *garage, kits::KitHistory &history, SelectGaragePreview selectPreview) {
+    if (auto popup = tools::DualIconTools::create(garage, history, std::move(selectPreview))) {
         popup -> show();
     }
 }

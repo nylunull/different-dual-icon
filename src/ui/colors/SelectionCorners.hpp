@@ -19,6 +19,7 @@ namespace sdi::ui {
             }
 
             corners -> m_size = size;
+
             for (auto &segment : corners -> m_segments) {
                 segment = CCLayerColor::create({255, 255, 255, 255}, 1.f, 1.f);
                 segment -> setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
@@ -65,6 +66,7 @@ namespace sdi::ui {
             bool opening = m_elapsed < openingTime;
             float progress = opening ? m_elapsed / openingTime : (m_elapsed - openingTime) / closingTime;
             float eased = .5f * (1.f - std::cos(std::numbers::pi_v<float> * progress));
+
             updateAppearance(opening ? eased : 1.f - eased);
         }
 
@@ -74,26 +76,30 @@ namespace sdi::ui {
         };
 
         CCSize m_size;
+
         IconType m_mode = IconType::Cube;
+
         std::array<CCLayerColor *, 4> m_segments{};
+
         float m_elapsed = 0.f;
         float m_expansion = 0.f;
 
         Padding padding() const {
             switch (m_mode) {
-            case IconType::Ufo:
-                return {2.f, 3.f, 4.f, 4.f};
-            case IconType::Spider:
-                return {4.f, 9.f, 3.f, 5.f};
-            case IconType::Swing:
-                return {3.f, 4.f, 2.f, 1.f};
-            default:
-                return {};
+                case IconType::Ufo:
+                    return {2.f, 3.f, 4.f, 4.f};
+                case IconType::Spider:
+                    return {4.f, 9.f, 3.f, 5.f};
+                case IconType::Swing:
+                    return {3.f, 4.f, 2.f, 1.f};
+                default:
+                    return {};
             }
         }
 
         void updateAppearance(float expansion) {
             m_expansion = expansion;
+
             constexpr float maxSpread = 1.45f;
 
             float spread = maxSpread * expansion;
@@ -110,6 +116,7 @@ namespace sdi::ui {
             constexpr float length = 10.f;
             constexpr float thickness = 1.4f;
             constexpr float minimumOpacity = .65f;
+
             auto opacity = static_cast<GLubyte>(std::lround(255.f * std::lerp(1.f, minimumOpacity, expansion)));
 
             // Butt the arms together so the joint has the same opacity as the stroke.
@@ -133,6 +140,7 @@ namespace sdi::ui {
                 if (m_segments[i] -> getContentSize() != sizes[i]) {
                     m_segments[i] -> setContentSize(sizes[i]);
                 }
+
                 m_segments[i] -> setOpacity(opacity);
             }
         }

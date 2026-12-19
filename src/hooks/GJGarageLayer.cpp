@@ -1,4 +1,5 @@
 #include "../compatibility/Appearance.hpp"
+#include "../compatibility/MoreIcons.hpp"
 #include "../compatibility/IconSave.hpp"
 #include "../compatibility/CompatibilityManager.hpp"
 #include "../core/KitStorage.hpp"
@@ -20,16 +21,26 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         CCSprite *arrow1 = nullptr;
         CCSprite *arrow2 = nullptr;
         SimplePlayer *player2 = nullptr;
+        WeakRef<ListButtonBar> customBar;
+        CCNode *nativeCursorHolder = nullptr;
+        CCSprite *p1Cursor = nullptr;
+        CCSprite *p1FireCursor = nullptr;
 
         CCSprite *m_cursor3 = nullptr;
         CCSprite *m_cursor4 = nullptr;
+
         int iconPage = -1;
         int shipFirePage = -1;
+        int customPage = -1;
+
         bool pageMoving = false;
         bool customPageVisible = false;
+
         geode::comm::ListenerHandle kitOperationListener;
         geode::comm::ListenerHandle appearanceListener;
+
         sdi::kits::KitHistory kitHistory;
+
         CCLabelBMFont *p1Label = nullptr;
         CCLabelBMFont *p2Label = nullptr;
         CCMenuItemSpriteExtra *linkButton = nullptr;
@@ -38,6 +49,8 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     static void onModify(auto &self) {
         (void)self.setHookPriorityAfterPost("GJGarageLayer::init", "geode.node-ids");
         (void)self.setHookPriority("GJGarageLayer::onSelect", Priority::Replace);
+        (void)self.setHookPriorityBeforePre("GJGarageLayer::onSelect", "hiimjustin000.more_icons");
+        (void)self.setHookPriorityAfterPost("GJGarageLayer::setupPage", "hiimjustin000.more_icons");
         (void)self.setHookPriority("GJGarageLayer::onSpecial", Priority::Replace);
     }
 
@@ -76,12 +89,11 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         }
     }
 
-    void placeCursor(CCSprite *cursor, CCMenu *menu, int tag) {
+    void placeCursor(CCSprite *cursor, CCNode *item) {
         if (!cursor || !cursor -> getParent()) {
             return;
         }
 
-        auto item = menu && menu -> isVisible() && tag > 0 ? menu -> getChildByTag(tag) : nullptr;
         cursor -> setVisible(item && item -> isVisible());
 
         if (cursor -> isVisible()) {
@@ -90,10 +102,119 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         }
     }
 
-    bool isCustomPageVisible() {
-        auto page = getChildByID("hiimjustin000.more_icons/icon-selection-bar");
+    void placeCursor(CCSprite *cursor, CCMenu *menu, int tag) {
+        placeCursor(cursor, menu && menu -> isVisible() && tag > 0 ? menu -> getChildByTag(tag) : nullptr);
+    }
 
-        return page && page -> isVisible();
+    CCNode *customItem(CCMenu *menu, IconType type, std::string const &name) {
+        if (!menu || !menu -> isVisible() || name.empty()) {
+            return nullptr;
+        }
+
+        if (auto children = menu -> getChildren()) {
+            for (auto item : CCArrayExt<CCNode *>(children)) {
+                auto button = typeinfo_cast<CCMenuItemSpriteExtra *>(item);
+
+                if (button && button -> m_iconType == type && sdi::compatibility::customIconName(button, type) == name) {
+                    return button;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    bool isInPanel(CCNode *node, CCNode *panel) const {
+        for (; node; node = node -> getParent()) {
+            if (node == panel) {
+                return true;
+            }
+
+            if (node == this) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    bool isPanelVisible(CCNode *node) const {
+        for (; node && node != this; node = node -> getParent()) {
+            if (!node -> isVisible()) {
+                return false;
+            }
+        }
+
+        return node == this;
+    }
+
+    void discoverCustomIconBar() {
+        auto panel = getChildByIDRecursive("hiimjustin000.more_icons/icon-selection-bar");
+        m_fields -> customBar = typeinfo_cast<ListButtonBar *>(panel);
+    }
+
+    ListButtonBar *customIconBar() {
+        if (auto direct = typeinfo_cast<ListButtonBar *>(getChildByID("hiimjustin000.more_icons/icon-selection-bar"))) {
+            return direct;
+        }
+
+        auto nested = m_fields -> customBar.lock();
+
+        return nested && isInPanel(nested.data(), this) ? nested.data() : nullptr;
+    }
+
+    bool isCustomPageVisible() {
+        return isPanelVisible(customIconBar());
+    }
+
+    void parkNativeCursor(CCSprite *cursor) {
+        auto holder = m_fields -> nativeCursorHolder;
+
+        if (!holder || !cursor || cursor -> getParent() == holder) {
+            return;
+        }
+
+        Ref<CCSprite> keepAlive = cursor;
+
+        cursor -> removeFromParentAndCleanup(false);
+
+        holder -> addChild(cursor);
+    }
+
+    void initializePrimaryCursors() {
+        if (!sdi::compatibility::moreIconsAvailable()) {
+            return;
+        }
+
+        auto holder = CCNode::create();
+        auto cursor = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
+        auto fireCursor = CCSprite::createWithSpriteFrameName("GJ_select_001.png");
+
+        if (!holder || !cursor || !fireCursor) {
+            return;
+        }
+
+        // More Icons marks the native fallback after its own page updates.
+        // Keep its cursor objects functional and draw our own selection.
+        holder -> setVisible(false);
+
+        addChild(holder);
+
+        m_fields -> nativeCursorHolder = holder;
+
+        parkNativeCursor(m_cursor1);
+        parkNativeCursor(m_cursor2);
+
+        cursor -> setScale(m_cursor1 -> getScale());
+        fireCursor -> setScale(m_cursor2 -> getScale());
+        cursor -> setID("p1-selection-cursor"_spr);
+        fireCursor -> setID("p1-fire-selection-cursor"_spr);
+        cursor -> setVisible(false);
+        fireCursor -> setVisible(false);
+
+        addChild(cursor, 101);
+        addChild(fireCursor, 101);
+
+        m_fields -> p1Cursor = cursor;
+        m_fields -> p1FireCursor = fireCursor;
     }
 
     void updateKitCursors() {
@@ -101,22 +222,46 @@ class $modify(MyGarageLayer, GJGarageLayer) {
             return;
         }
 
+        parkNativeCursor(m_cursor1);
+        parkNativeCursor(m_cursor2);
+
+        auto p1Cursor = m_fields -> p1Cursor ? m_fields -> p1Cursor : m_cursor1;
+        auto p1FireCursor = m_fields -> p1FireCursor ? m_fields -> p1FireCursor : m_cursor2;
+
         bool special = m_iconType == IconType::Special;
+
         auto fireBar = shipFireBar();
+
         m_fields -> iconPage = visiblePage(m_iconSelection);
         m_fields -> shipFirePage = visiblePage(fireBar);
         m_fields -> customPageVisible = isCustomPageVisible();
 
-        if (m_fields -> customPageVisible) {
-            m_fields -> m_cursor3 -> setVisible(false);
-            m_fields -> m_cursor4 -> setVisible(false);
+        auto customBar = customIconBar();
 
+        m_fields -> customPage = m_fields -> customPageVisible ? visiblePage(customBar) : -1;
+
+        if (m_fields -> customPageVisible && sdi::compatibility::moreIconsAvailable()) {
+            auto menu = visiblePageMenu(customBar, m_fields -> customPage);
+            auto update = [&](sdi::KitSlot slot, CCSprite *cursor, CCSprite *fireCursor) {
+                placeCursor(cursor, customItem(menu, m_iconType, sdi::kits::customIcon(slot, m_iconType, true)));
+                placeCursor(fireCursor, special ? customItem(menu, IconType::ShipFire, sdi::kits::customIcon(slot, IconType::ShipFire, true)) : nullptr);
+            };
+            update(sdi::KitSlot::P1, p1Cursor, p1FireCursor);
+            update(sdi::KitSlot::P2, m_fields -> m_cursor3, m_fields -> m_cursor4);
             return;
         }
 
-        auto menu = visiblePageMenu(m_iconSelection, m_fields -> iconPage);
-        auto fireMenu = visiblePageMenu(fireBar, m_fields -> shipFirePage);
+        if (m_fields -> customPageVisible) {
+            placeCursor(m_fields -> m_cursor3, nullptr);
+            placeCursor(m_fields -> m_cursor4, nullptr);
+            return;
+        }
+
+        auto menu = isPanelVisible(m_iconSelection) ? visiblePageMenu(m_iconSelection, m_fields -> iconPage) : nullptr;
+
+        auto fireMenu = isPanelVisible(fireBar) ? visiblePageMenu(fireBar, m_fields -> shipFirePage) : nullptr;
         auto frame = sdi::kits::frame(m_iconType);
+
         auto update = [&](sdi::KitSlot slot, CCSprite *cursor, CCSprite *fireCursor) {
             int tag = 0;
 
@@ -128,10 +273,20 @@ class $modify(MyGarageLayer, GJGarageLayer) {
                 tag = sdi::kits::readEffective(slot, sdi::kits::deathEffect);
             }
 
-            placeCursor(cursor, menu, tag);
-            placeCursor(fireCursor, fireMenu, special ? sdi::kits::readEffective(slot, sdi::kits::shipFire) : 0);
+            auto hasCustomSelection = [slot](IconType type) {
+                auto name = sdi::kits::customIcon(slot, type, true);
+                // P1's selection comes from More Icons' active entry. P2's
+                // saved name may outlive a removed icon or mod.
+                return slot == sdi::KitSlot::P1 ? !name.empty() : sdi::compatibility::customIconAvailable(type, name);
+            };
+            placeCursor(cursor, menu, hasCustomSelection(m_iconType) ? 0 : tag);
+
+            auto fireTag = special && !hasCustomSelection(IconType::ShipFire) ? sdi::kits::readEffective(slot, sdi::kits::shipFire) : 0;
+
+            placeCursor(fireCursor, fireMenu, fireTag);
         };
-        update(sdi::KitSlot::P1, m_cursor1, m_cursor2);
+
+        update(sdi::KitSlot::P1, p1Cursor, p1FireCursor);
         update(sdi::KitSlot::P2, m_fields -> m_cursor3, m_fields -> m_cursor4);
     }
 
@@ -140,9 +295,13 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         auto isMoving = [](ListButtonBar *bar) {
             return bar && bar -> m_scrollLayer && bar -> m_scrollLayer -> m_pageMoving;
         };
-        bool moving = isMoving(m_iconSelection) || isMoving(fireBar);
+        auto customBar = customIconBar();
 
-        if (moving || m_fields -> pageMoving || visiblePage(m_iconSelection) != m_fields -> iconPage || visiblePage(fireBar) != m_fields -> shipFirePage || isCustomPageVisible() != m_fields -> customPageVisible) {
+        bool customVisible = isPanelVisible(customBar);
+        bool moving = isMoving(m_iconSelection) || isMoving(fireBar) || (customVisible && isMoving(customBar));
+
+        if (moving || m_fields -> pageMoving || visiblePage(m_iconSelection) != m_fields -> iconPage || visiblePage(fireBar) != m_fields -> shipFirePage || customVisible != m_fields -> customPageVisible ||
+            (customVisible && visiblePage(customBar) != m_fields -> customPage)) {
             updateKitCursors();
         }
 
@@ -219,7 +378,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     }
 
     IconType previewMode(bool secondPlayer) const {
-        return secondPlayer ? static_cast<IconType>(Mod::get() -> getSavedValue<int64_t>("lastmode", 0)) : GameManager::get() -> m_playerIconType;
+        return sdi::kits::garagePreviewMode(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1);
     }
 
     void refreshKitColors(bool secondPlayer) {
@@ -252,12 +411,16 @@ class $modify(MyGarageLayer, GJGarageLayer) {
             auto kit = sdi::kits::loadEffective(slot);
             preview -> updatePlayerFrame(kit.*member, mode);
         }
+
+        sdi::compatibility::renderCustomIcon(preview, mode, sdi::kits::customIcon(slot, mode, true));
+
         refreshKitColors(secondPlayer);
     }
 
     void openDualTools(CCObject *) {
-        auto mode = static_cast<IconType>(Mod::get() -> getSavedValue<int64_t>("lastmode", 0));
-        sdi::ui::openDualIconTools(this, m_fields -> kitHistory, mode, [this](auto slot, auto type) { selectKitPreview(slot, type); });
+        sdi::ui::openDualIconTools(this, m_fields -> kitHistory, [this](auto slot, auto type) {
+            selectKitPreview(slot, type);
+        });
     }
 
     std::optional<sdi::kits::Link> selectedLink() {
@@ -278,6 +441,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         }
 
         auto link = selectedLink();
+
         m_fields -> linkButton -> setVisible(activeKit() == sdi::KitSlot::P2 && link && sdi::kits::isLinked(*link));
     }
 
@@ -289,9 +453,11 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
     void onSpecial(CCObject *sender) {
         if (activeKit() == sdi::KitSlot::P2) {
+
             if (sdi::kits::isLinked(sdi::kits::Link::Effects)) {
                 return;
             }
+
             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::explode, static_cast<CCMenuItemToggler *>(sender) -> isOn());
         } else {
             GJGarageLayer::onSpecial(sender);
@@ -347,16 +513,20 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         this -> addChild(m_fields -> m_cursor3, 101);
         this -> addChild(m_fields -> m_cursor4, 101);
 
-        sdi::ui::addCursorLabel(m_cursor1, false, "c1-player-label"_spr);
-        sdi::ui::addCursorLabel(m_cursor2, false, "c2-player-label"_spr);
+        initializePrimaryCursors();
+
+        sdi::ui::addCursorLabel(m_fields -> p1Cursor ? m_fields -> p1Cursor : m_cursor1, false, "c1-player-label"_spr);
+        sdi::ui::addCursorLabel(m_fields -> p1FireCursor ? m_fields -> p1FireCursor : m_cursor2, false, "c2-player-label"_spr);
         sdi::ui::addCursorLabel(m_fields -> m_cursor3, true, "c3-player-label"_spr);
         sdi::ui::addCursorLabel(m_fields -> m_cursor4, true, "c4-player-label"_spr);
 
         sdi::ui::registerGaragePreview(m_playerObject, sdi::KitSlot::P1, previewMode(false));
-        m_playerObject -> setPositionX(m_playerObject -> getPositionX() - winSize.width / 12);
 
+        m_playerObject -> setPositionX(m_playerObject -> getPositionX() - winSize.width / 12);
         m_fields -> player2 = player2;
+
         sdi::ui::registerGaragePreview(m_fields -> player2, sdi::KitSlot::P2, previewMode(true));
+
         m_fields -> player2 -> setID("player2-icon"_spr);
         m_fields -> player2 -> setScale(1.6f);
         m_fields -> player2 -> setPosition(m_playerObject -> getPosition());
@@ -365,12 +535,15 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) < 90 && Mod::get() -> getSavedValue<int64_t>("lastmode", 0) == 0) {
             Mod::get() -> setSavedValue<int64_t>("lasttype", 0);
         }
+
         refreshKitPreview(true);
+
         this -> addChild(m_fields -> player2);
 
         playerMenu -> setContentSize(winSize);
         playerMenu -> setPosition({0, 0});
         playerMenu -> setID("player-buttons-menu"_spr);
+
         this -> addChild(playerMenu);
 
         sprite1 -> setOpacity(0);
@@ -475,6 +648,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
             }
 
             refreshKitPreview(true);
+
             updateKitCursors();
             updateExplodeToggle();
             updateLinkButton();
@@ -504,6 +678,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
     void setupPage(int page, IconType type) {
         GJGarageLayer::setupPage(page, type);
+        discoverCustomIconBar();
         updateKitCursors();
         updateExplodeToggle();
         updateLinkButton();
@@ -512,13 +687,75 @@ class $modify(MyGarageLayer, GJGarageLayer) {
     void onSelect(CCObject *sender) {
         sdi::appearance::queueUpdate();
 
-        if (!m_fields -> player2 || !m_fields -> m_cursor3 || !m_fields -> m_cursor4) {
+        auto button = typeinfo_cast<CCMenuItemSpriteExtra *>(sender);
+
+        if (!button) {
+            return;
+        }
+
+        if (sdi::compatibility::isCustomIconButton(button)) {
+            if (!isInPanel(button, customIconBar())) {
+                discoverCustomIconBar();
+            }
+
+            if (!isInPanel(button, customIconBar())) {
+                return GJGarageLayer::onSelect(sender);
+            }
+
+            if (activeKit() == sdi::KitSlot::P1) {
+                GJGarageLayer::onSelect(sender);
+
+                if (sdi::kits::isLinked(sdi::kits::Link::Icons)) {
+                    refreshKitPreview(true);
+                }
+
+                updateKitCursors();
+
+                return;
+            }
+
+            if (!m_fields -> player2) {
+                return;
+            }
+
+            auto type = button -> m_iconType;
+            auto link = sdi::kits::frame(type) ? sdi::kits::Link::Icons : sdi::kits::Link::Effects;
+
+            if (sdi::kits::isLinked(link)) {
+                sdi::ui::showLinkedHint();
+                return;
+            }
+
+            auto name = sdi::compatibility::customIconName(button, type);
+
+            if (name.empty() || !sdi::kits::frame(type)) {
+                showKitNotification("This custom icon type is unavailable for P2.", NotificationIcon::Warning);
+                return;
+            }
+
+            auto before = sdi::kits::capture();
+
+            Mod::get() -> setSavedValue<int64_t>("lastmode", static_cast<int64_t>(type));
+            Mod::get() -> setSavedValue<int64_t>("lasttype", static_cast<int64_t>(type));
+
+            sdi::kits::setCustomIcon(sdi::KitSlot::P2, type, name);
+            sdi::kits::finishOperation(before);
+
+            refreshKitPreview(true);
+            updateKitCursors();
+
+            return;
+        }
+
+        if (!m_fields -> player2 || !m_fields -> m_cursor3 || !m_fields -> m_cursor4 ||
+            !isInPanel(button, m_iconSelection)) {
             return GJGarageLayer::onSelect(sender);
         }
 
         auto manager = GameManager::get();
 
         int iconID = sender -> getTag();
+
         bool isUnlocked = manager -> isIconUnlocked(iconID, m_iconType);
 
         if (m_iconType == IconType::Special) {
@@ -531,56 +768,64 @@ class $modify(MyGarageLayer, GJGarageLayer) {
 
                 return;
             }
+
             if (auto icon = sdi::ui::garageIcon(m_iconType)) {
                 auto slot = sdi::KitSlot::P2;
 
-                if (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) == icon -> savedMode && sdi::kits::read(slot, icon -> field) == iconID) {
+                bool wasCustom = !sdi::kits::customIcon(slot, m_iconType).empty();
+                if (!wasCustom && Mod::get() -> getSavedValue<int64_t>("lasttype", 0) == icon -> savedMode && sdi::kits::read(slot, icon -> field) == iconID) {
                     GJGarageLayer::showUnlockPopup(iconID, icon -> unlock);
-
                     return;
                 }
 
+                sdi::kits::setCustomIcon(slot, m_iconType, {});
                 sdi::kits::write(slot, icon -> field, iconID);
+
                 Mod::get() -> setSavedValue<int64_t>("lasttype", icon -> savedMode);
                 Mod::get() -> setSavedValue<int64_t>("lastmode", icon -> savedMode);
+
                 m_fields -> player2 -> setScale(icon -> scale);
             } else {
                 switch (m_iconType) {
-                case IconType::Special:
-                    if (static_cast<CCMenuItemSpriteExtra *>(sender) -> m_iconType == IconType::Special) {
-                        if (manager -> isIconUnlocked(iconID, IconType::Special) && (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 99 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::trail) != iconID)) {
-                            sdi::kits::write(sdi::KitSlot::P2, sdi::kits::trail, iconID);
-                            Mod::get() -> setSavedValue<int64_t>("lasttype", 99);
-                        }
-                        else {
-                            GJGarageLayer::showUnlockPopup(iconID, UnlockType::Streak);
+                    case IconType::Special:
+                        if (static_cast<CCMenuItemSpriteExtra *>(sender) -> m_iconType == IconType::Special) {
 
-                            return;
+                            if (manager -> isIconUnlocked(iconID, IconType::Special) && (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 99 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::trail) != iconID)) {
+
+                                sdi::kits::write(sdi::KitSlot::P2, sdi::kits::trail, iconID);
+                                sdi::kits::setCustomIcon(sdi::KitSlot::P2, IconType::Special, {});
+
+                                Mod::get() -> setSavedValue<int64_t>("lasttype", 99);
+                            } else {
+                                GJGarageLayer::showUnlockPopup(iconID, UnlockType::Streak);
+
+                                return;
+                            }
+                        } else if (static_cast<CCMenuItemSpriteExtra *>(sender) -> m_iconType == IconType::ShipFire) {
+                            if (manager -> isIconUnlocked(iconID, IconType::ShipFire) && (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 101 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::shipFire) != iconID)) {
+                                sdi::kits::write(sdi::KitSlot::P2, sdi::kits::shipFire, iconID);
+                                sdi::kits::setCustomIcon(sdi::KitSlot::P2, IconType::ShipFire, {});
+                                Mod::get() -> setSavedValue<int64_t>("lasttype", 101);
+                            } else {
+                                GJGarageLayer::showUnlockPopup(iconID, UnlockType::ShipFire);
+
+                                return;
+                            }
                         }
-                    } else if (static_cast<CCMenuItemSpriteExtra *>(sender) -> m_iconType == IconType::ShipFire) {
-                        if (manager -> isIconUnlocked(iconID, IconType::ShipFire) && (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 101 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::shipFire) != iconID)) {
-                            sdi::kits::write(sdi::KitSlot::P2, sdi::kits::shipFire, iconID);
-                            Mod::get() -> setSavedValue<int64_t>("lasttype", 101);
+                        break;
+                    case IconType::DeathEffect:
+                        if (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 98 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::deathEffect) != iconID) {
+                            sdi::kits::write(sdi::KitSlot::P2, sdi::kits::deathEffect, iconID);
+                            sdi::kits::setCustomIcon(sdi::KitSlot::P2, IconType::DeathEffect, {});
+                            Mod::get() -> setSavedValue<int64_t>("lasttype", 98);
                         } else {
-                            GJGarageLayer::showUnlockPopup(iconID, UnlockType::ShipFire);
-
+                            GJGarageLayer::showUnlockPopup(iconID, UnlockType::Death);
                             return;
                         }
-                    }
-                    break;
-                case IconType::DeathEffect:
-                    if (Mod::get() -> getSavedValue<int64_t>("lasttype", 0) != 98 || sdi::kits::read(sdi::KitSlot::P2, sdi::kits::deathEffect) != iconID) {
-                        sdi::kits::write(sdi::KitSlot::P2, sdi::kits::deathEffect, iconID);
-                        Mod::get() -> setSavedValue<int64_t>("lasttype", 98);
-                    } else {
-                        GJGarageLayer::showUnlockPopup(iconID, UnlockType::Death);
-
-                        return;
-                    }
-                    break;
-                default:
-                    log::warn("Garage onSelect: unsupported P2 icon type {} for item {}", static_cast<int>(m_iconType), iconID);
-                    break;
+                        break;
+                    default:
+                        log::warn("Garage onSelect: unsupported P2 icon type {} for item {}", static_cast<int>(m_iconType), iconID);
+                        break;
                 }
             }
 
@@ -596,6 +841,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
             if (sdi::kits::modeColorsEnabled()) {
                 refreshKitColors(false);
             }
+
             if (sdi::kits::isLinked(sdi::kits::Link::Icons)) {
                 refreshKitPreview(true);
             }
@@ -609,6 +855,7 @@ class $modify(MyGarageLayer, GJGarageLayer) {
         if (sdi::kits::modeColorsEnabled()) {
             refreshKitColors(false);
         }
+
         refreshKitColors(true);
     }
 };

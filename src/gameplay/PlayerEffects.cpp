@@ -8,9 +8,11 @@ void SDIHelper::repairGhostTrail(PlayerObject *player) {
     if (!player || !player -> isVanillaPlayer() || player -> m_ghostType != GhostType::Enabled) {
         return;
     }
+
     if (player -> m_ghostTrail && player -> m_ghostTrail -> getParent()) {
         return;
     }
+
     player -> toggleGhostEffect(GhostType::Disabled);
     player -> toggleGhostEffect(GhostType::Enabled);
 }
@@ -46,7 +48,9 @@ void SDIHelper::updateNormalStreakColor(PlayerObject *player, bool isP2) {
     if (!trail || player -> m_disableStreakTint) {
         return;
     }
+
     auto color = GameManager::get() -> colorForIdx(playerPalette(player, isP2).secondary);
+
     // Existing segments retain the color they were drawn with.
     if (trail -> getColor() != color) {
         trail -> setColor(color);
@@ -66,6 +70,7 @@ void SDIHelper::updateWaveTrailColor(PlayerObject *player) {
 
         bool kitP2 = kit == sdi::KitSlot::P2;
         auto custom = swapped ? sdi::compatibility::customWaveColor(kitP2, player -> m_totalTime) : std::nullopt;
+
         ccColor3B color;
 
         if (custom) {
@@ -73,6 +78,7 @@ void SDIHelper::updateWaveTrailColor(PlayerObject *player) {
         } else {
             auto gm = GameManager::get();
             auto palette = sdi::kits::resolvePalette(kit, IconType::Wave);
+
             color = gm -> colorForIdx(gm -> getGameVariable("0096") ? palette.secondary : palette.primary);
         }
 
@@ -96,6 +102,7 @@ void SDIHelper::setupNormalStreak(PlayerObject *player, bool isP2) {
     if (!trail) {
         return;
     }
+
     int id = getTrail(isP2);
 
     if (player -> m_playerStreak == id) {
@@ -103,6 +110,7 @@ void SDIHelper::setupNormalStreak(PlayerObject *player, bool isP2) {
 
         return;
     }
+
     bool wasDrawing = trail -> m_bStroke;
     auto blend = trail -> getBlendFunc();
 
@@ -112,36 +120,47 @@ void SDIHelper::setupNormalStreak(PlayerObject *player, bool isP2) {
 
     float streakFade = 0.3;
     float streakStroke = 10.0;
+
     switch (id) {
-    case 2:
-    case 7:
-        streakStroke = 14.0;
-        player -> m_disableStreakTint = true;
-        player -> m_streakStrokeWidth = 14.0;
-        break;
-    case 3:
-        streakStroke = 8.5;
-        player -> m_streakStrokeWidth = 8.5;
-        break;
-    case 4:
-        streakFade = 0.4;
-        streakStroke = 10.0;
-        break;
-    case 5:
-        streakFade = 0.6;
-        streakStroke = 5.0;
-        player -> m_streakStrokeWidth = 5.0;
-        player -> m_alwaysShowStreak = true;
-        break;
-    case 6:
-        streakFade = 1.0;
-        streakStroke = 3.0;
-        player -> m_streakStrokeWidth = 3.0;
-        player -> m_alwaysShowStreak = true;
-        break;
+        case 2:
+        case 7:
+            streakStroke = 14.0;
+
+            player -> m_disableStreakTint = true;
+            player -> m_streakStrokeWidth = 14.0;
+
+            break;
+        case 3:
+            streakStroke = 8.5;
+
+            player -> m_streakStrokeWidth = 8.5;
+
+            break;
+        case 4:
+            streakFade = 0.4;
+            streakStroke = 10.0;
+
+            break;
+        case 5:
+            streakFade = 0.6;
+            streakStroke = 5.0;
+
+            player -> m_streakStrokeWidth = 5.0;
+            player -> m_alwaysShowStreak = true;
+
+            break;
+        case 6:
+            streakFade = 1.0;
+            streakStroke = 3.0;
+
+            player -> m_streakStrokeWidth = 3.0;
+            player -> m_alwaysShowStreak = true;
+
+            break;
     }
 
     player -> m_playerStreak = id;
+
     auto color = player -> m_disableStreakTint ? ccc3(255, 255, 255) : GameManager::get() -> colorForIdx(playerPalette(player, isP2).secondary);
 
     trail -> initWithFade(streakFade, 5.0, streakStroke, color, CCString::createWithFormat("streak_%02d_001.png", id) -> getCString());
@@ -150,21 +169,24 @@ void SDIHelper::setupNormalStreak(PlayerObject *player, bool isP2) {
     if (id == 6) {
         trail -> enableRepeatMode(0.1);
     }
+
     trail -> m_fMaxSeg = 50.0;
     trail -> setBlendFunc(blend);
 
     if (wasDrawing) {
         trail -> resumeStroke();
-    }
-    else {
+    } else {
         trail -> stopStroke();
     }
 }
 
 void SDIHelper::setupShipFire(PlayerObject *player, bool isP2) {
     int shipFire = getShipTrail(isP2);
+
     player -> m_shipStreakType = static_cast<ShipStreak>(shipFire);
+
     auto streak = getShipFireNode(isP2);
+
     player -> m_shipStreak = nullptr;
 
     if (shipFire <= 1 || !streak || !streak -> getParent()) {
@@ -176,6 +198,7 @@ void SDIHelper::setupShipFire(PlayerObject *player, bool isP2) {
     if (!texture) {
         return;
     }
+
     streak -> setTexture(texture);
     player -> m_shipStreak = streak.data();
 }

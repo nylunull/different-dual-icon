@@ -44,6 +44,7 @@ class $modify(SDIGaragePreview, SimplePlayer) {
             if (m_secondLayer -> getColor() != secondary) {
                 m_secondLayer -> setColor(secondary);
             }
+
             enableCustomGlowColor(manager -> colorForIdx(palette.glowColor));
             m_hasGlowOutline = palette.glow;
 

@@ -20,19 +20,29 @@ namespace sdi {
         }
     };
 
+    inline void rememberAnimatedFrame(GJRobotSprite *sprite, int frame) {
+        auto value = frame > 0 ? CCInteger::create(frame) : nullptr;
+        sprite -> setUserObject("nylunull.different_dual_icon/native-animated-frame", value);
+    }
+
     inline bool hasAnimatedIcon(GJRobotSprite *sprite, CCSpriteBatchNode *batch, IconType type, int frame) {
         if (!sprite || !batch || sprite -> m_iconType != type || batch -> getTexture() != sprite -> getTexture()) {
             return false;
         }
 
-        // m_iconRequestID is a handle. The frame registered for this
-        // handle can change even when the sprite pointer stays the same.
+        // More Icons also changes the textures in the animation batch. The
+        // native frame can stay the same while the original atlas is released.
+        if (auto recorded = typeinfo_cast<CCInteger *>(sprite -> getUserObject("nylunull.different_dual_icon/native-animated-frame"))) {
+            return recorded -> getValue() == frame;
+        }
+
         auto const &requests = GameManager::get() -> m_iconRequests;
         auto request = requests.find(sprite -> m_iconRequestID);
 
         if (request == requests.end()) {
             return false;
         }
+
         auto icon = request -> second.find(static_cast<int>(type));
 
         return icon != request -> second.end() && icon -> second == frame;
@@ -43,6 +53,7 @@ namespace sdi {
         if (hasAnimatedIcon(sprite, batch, type, frame)) {
             return;
         }
+
         AnimatedIconRequest request(type, frame);
 
         if (!sprite || !active) {
@@ -51,6 +62,8 @@ namespace sdi {
             return;
         }
 
+        Ref<Sprite> previousSprite = sprite;
+
         const auto position = sprite -> getPosition();
         const auto scaleX = sprite -> getScaleX();
         const auto scaleY = sprite -> getScaleY();
@@ -58,7 +71,9 @@ namespace sdi {
         const auto flipX = sprite -> isFlipX();
         const auto flipY = sprite -> isFlipY();
         const auto visible = sprite -> isVisible();
+
         auto manager = sprite -> m_animationManager;
+
         const auto animation = manager ? manager -> m_currentAnimation : std::string{};
         const auto speed = manager ? manager -> m_speed : 1.f;
 
@@ -69,7 +84,9 @@ namespace sdi {
                 if (target != sprite) {
                     continue;
                 }
+
                 player -> toggleGhostEffect(GhostType::Disabled);
+
                 restoreGhost = true;
                 break;
             }
@@ -94,11 +111,17 @@ namespace sdi {
             sprite -> setVisible(visible);
 
             if (auto newManager = sprite -> m_animationManager) {
-                if (!animation.empty() && newManager -> m_currentAnimation != animation) {
-                    sprite -> runAnimation(animation);
+                // A new sprite can carry the same animation name before it
+                // actually has a running action.
+                if (sprite != previousSprite.data() && !animation.empty()) {
+                    sprite -> runAnimationForced(animation);
                 }
-                newManager -> updateAnimationSpeed(speed);
+
+                if (speed > 0.f && sprite != previousSprite.data()) {
+                    newManager -> updateAnimationSpeed(speed);
+                }
             }
+
             if (restoreGhost) {
                 player -> toggleGhostEffect(GhostType::Enabled);
             }

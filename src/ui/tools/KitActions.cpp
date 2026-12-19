@@ -16,6 +16,14 @@ namespace sdi::ui::tools {
 
             sdi::kits::copy(from, to, category);
 
+            if (from == KitSlot::P1 && (category == Category::All || category == Category::Icons)) {
+                sdi::kits::setP2PreviewMode(sdi::kits::garagePreviewMode(KitSlot::P1));
+            }
+
+            if (from == KitSlot::P1 && category == Category::All) {
+                sdi::kits::saveKitLinks({});
+            }
+
             if (sdi::kits::finishOperation(before)) {
                 showKitNotification(fmt::format("{} copied to {}.", categoryName(category), playerName(to)), NotificationIcon::Success);
             } else {
@@ -91,11 +99,13 @@ namespace sdi::ui::tools {
         auto title = from == KitSlot::P1 ? "Copy P1 to P2?" : "Copy P2 to P1?";
         auto contents = copyContents[static_cast<size_t>(category)];
 
-        ConfirmPopup::open(title, categoryName(category), contents, "P2's active links stay enabled.", "Copy", GeodeButtonSprite::Enable, [from, category] { copyKit(from, category); });
+        auto note = from == KitSlot::P1 && category == Category::All ? "Turns off P2 links so the copy can be edited independently." : "P2's active links stay enabled.";
+
+        ConfirmPopup::open(title, categoryName(category), contents, note, "Copy", GeodeButtonSprite::Enable, [from, category] { copyKit(from, category); });
     }
 
     void requestReset() {
-        ConfirmPopup::open("Reset P2?", "Restore P2's defaults", "Icons, general and mode colors, glow and effects", "P2's active links stay enabled.", "Reset", GeodeButtonSprite::Delete, [] {
+        ConfirmPopup::open("Reset P2?", "Restore P2's defaults", "Icons, general and mode colors, glow and effects", "Also turns off all P2 links and color inversion.", "Reset", GeodeButtonSprite::Delete, [] {
             auto changed = sdi::kits::resetP2();
             showKitNotification(changed ? "P2 kit reset." : "P2 already uses the defaults.", changed ? NotificationIcon::Success : NotificationIcon::Info);
         });
@@ -106,6 +116,7 @@ using namespace sdi::ui::tools;
 
 void sdi::ui::offerInitialCopy() {
     auto mod = Mod::get();
+
     constexpr auto key = "offered-initial-p2-copy";
 
     if (mod -> getSavedValue<bool>(key, false) || kits::hasSavedP2Kit()) {
@@ -113,6 +124,7 @@ void sdi::ui::offerInitialCopy() {
     }
 
     mod -> setSavedValue(key, true);
+
     ConfirmPopup::open("Start P2 from P1?", "Use P1's kit as a starting point", copyContents[0], "P2 can still be customized afterwards.", "Copy Kit", GeodeButtonSprite::Enable, [] {
         if (!kits::hasSavedP2Kit()) {
             copyKit(KitSlot::P1, Category::All);

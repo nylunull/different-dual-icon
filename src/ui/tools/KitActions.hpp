@@ -5,7 +5,7 @@
 
 namespace sdi::ui::tools {
 
-    inline constexpr std::array categoryNames{"Full Kit", "Icons Only", "Colors & Glow", "Effects Only"};
+    inline constexpr std::array categoryNames{ "Full Kit", "Icons Only", "Colors & Glow", "Effects Only" };
 
     inline constexpr std::array copyContents{
         "Icons, general and mode colors, glow and effects",

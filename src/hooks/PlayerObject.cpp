@@ -1,11 +1,21 @@
 #include "../SDIHelper.hpp"
+#include "../compatibility/MoreIcons.hpp"
 #include "../core/KitStorage.hpp"
 #include <Geode/Geode.hpp>
 #include "../gameplay/AnimatedIcons.hpp"
 #include <Geode/modify/PlayerObject.hpp>
 #include <optional>
 
+
 using namespace geode::prelude;
+
+namespace {
+    template <class Restore>
+    struct RestoreOnExit {
+        Restore restore;
+        ~RestoreOnExit() { restore(); }
+    };
+}
 
 class $modify(MyPlayerObject, PlayerObject) {
     struct Fields {
@@ -37,6 +47,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (auto slot = m_fields -> initializingP2) {
             return slot;
         }
+
         if (isVanillaPlayer()) {
             return isPlayer2();
         }
@@ -56,20 +67,23 @@ class $modify(MyPlayerObject, PlayerObject) {
 
         int orgStreak = GM -> getPlayerStreak();
         int orgShipFire = GM -> getPlayerShipFire();
+
         GM -> m_playerStreak = SDI -> getTrail(*slot);
         GM -> m_playerShipFire = SDI -> getShipTrail(*slot);
 
-        PlayerObject::setupStreak();
-
-        GM -> m_playerStreak = orgStreak;
-        GM -> m_playerShipFire = orgShipFire;
+        {
+            auto restore = RestoreOnExit{[&] {
+                GM -> m_playerStreak = orgStreak;
+                GM -> m_playerShipFire = orgShipFire;
+            }};
+            PlayerObject::setupStreak();
+        }
 
         SDI -> updateNormalStreakColor(this, *slot);
 
         if (SDI -> dualState.kitFor(*slot) == sdi::KitSlot::P2) {
             SDI -> m_p2ShipFire = this -> m_shipStreak;
-        }
-        else {
+        } else {
             SDI -> m_p1ShipFire = this -> m_shipStreak;
         }
     }
@@ -100,17 +114,26 @@ class $modify(MyPlayerObject, PlayerObject) {
 
     void switchedToMode(GameObjectType type) {
         PlayerObject::switchedToMode(type);
+
         auto sdi = SDIHelper::get();
 
         if (auto slot = localKitSlot()) {
+            auto mode = SDIHelper::playerMode(this);
+
+            if (!SDIHelper::usesDefaultMiniIcon(this)) {
+                sdi::compatibility::renderCustomIcon(this, mode, sdi::kits::customIcon(sdi -> dualState.kitFor(*slot), mode, true));
+            }
+
             if (sdi::kits::modeColorsEnabled()) {
                 sdi -> setPlayerColors(this, *slot);
                 sdi -> updateNormalStreakColor(this, *slot);
             }
+
             if (*slot || sdi -> dualState.kitsSwapped() || sdi::kits::modeColorsEnabled()) {
                 sdi -> setPlayerGlow(this, *slot);
             }
         }
+
         SDIHelper::repairGhostTrail(this);
     }
 
@@ -118,6 +141,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (isVanillaPlayer()) {
             SDIHelper::get() -> setPlayerAppearance(this, isPlayer2());
         }
+
         PlayerObject::playSpawnEffect();
     }
 
@@ -131,18 +155,22 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (!PlayerObject::isVanillaPlayer()) {
             return PlayerObject::playDeathEffect();
         }
+
         auto GM = GameManager::get();
         auto SDI = SDIHelper::get();
 
         int orgDeathEffect = GM -> getPlayerDeathEffect();
         bool orgDeathExplode = GM -> getGameVariable("0153");
+
         GM -> m_playerDeathEffect = SDI -> getDeathEffect(this -> isPlayer2SDI());
         GM -> setGameVariable("0153", SDI -> getDeathExplode(this -> isPlayer2SDI()));
 
-        PlayerObject::playDeathEffect();
+        auto restore = RestoreOnExit{[&] {
+            GM -> m_playerDeathEffect = orgDeathEffect;
+            GM -> setGameVariable("0153", orgDeathExplode);
+        }};
 
-        GM -> m_playerDeathEffect = orgDeathEffect;
-        GM -> setGameVariable("0153", orgDeathExplode);
+        PlayerObject::playDeathEffect();
     }
 
     void update(float delta) {
@@ -151,11 +179,14 @@ class $modify(MyPlayerObject, PlayerObject) {
         }
 
         auto sdi = SDIHelper::get();
+
         bool secondPlayer = isPlayer2();
+
         auto originalShipStreak = m_shipStreakType;
         m_shipStreakType = static_cast<ShipStreak>(sdi -> getShipTrail(secondPlayer));
 
         bool wasDashing = m_isDashing;
+
         PlayerObject::update(delta);
         hideStaticIconInAnimatedMode();
 
@@ -169,6 +200,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         }
 
         m_shipStreakType = originalShipStreak;
+
         bool modeColors = sdi::kits::modeColorsEnabled();
 
         if (modeColors ? !m_isDashing : secondPlayer || sdi -> dualState.kitsSwapped()) {
@@ -190,8 +222,11 @@ class $modify(MyPlayerObject, PlayerObject) {
         }
 
         bool isP2 = isPlayer2SDI(gameLayer);
+
         m_fields -> initializingP2 = isP2;
+
         bool initialized = PlayerObject::init(isP2 ? SDI -> iconFrame(IconType::Cube, true) : player, isP2 ? SDI -> iconFrame(IconType::Ship, true) : ship, gameLayer, layer, playLayer);
+
         m_fields -> initializingP2.reset();
 
         return initialized;
@@ -205,6 +240,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         auto sdi = SDIHelper::get();
         auto primary = GameManager::get() -> colorForIdx(sdi -> playerPalette(this, isPlayer2()).primary);
         m_originalMainColor = m_playerColor1 = primary;
+
         PlayerObject::setColor(primary);
     }
 
@@ -215,7 +251,9 @@ class $modify(MyPlayerObject, PlayerObject) {
 
         auto sdi = SDIHelper::get();
         auto secondary = GameManager::get() -> colorForIdx(sdi -> playerPalette(this, isPlayer2()).secondary);
+
         m_originalSecondColor = m_playerColor2 = secondary;
+
         PlayerObject::setSecondColor(secondary);
         sdi -> updateNormalStreakColor(this, isPlayer2());
     }
@@ -240,6 +278,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (!PlayerObject::isVanillaPlayer()) {
             return PlayerObject::updatePlayerFrame(frame);
         }
+
         if (SDIHelper::usesDefaultMiniIcon(this)) {
             return PlayerObject::updatePlayerFrame(frame);
         }
@@ -259,6 +298,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (!PlayerObject::isVanillaPlayer()) {
             return PlayerObject::updatePlayerRollFrame(frame);
         }
+
         if (SDIHelper::usesDefaultMiniIcon(this)) {
             return PlayerObject::updatePlayerRollFrame(frame);
         }
@@ -270,6 +310,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (!PlayerObject::isVanillaPlayer()) {
             return PlayerObject::updatePlayerBirdFrame(frame);
         }
+
         if (SDIHelper::usesDefaultMiniIcon(this)) {
             return PlayerObject::updatePlayerBirdFrame(frame);
         }
@@ -293,7 +334,10 @@ class $modify(MyPlayerObject, PlayerObject) {
         }
 
         int target = std::clamp(SDIHelper::get() -> iconFrame(IconType::Robot, *slot), 1, 68);
-        sdi::applyAnimatedIcon(this, m_robotSprite, m_robotBatchNode, IconType::Robot, target, m_isRobot, [this](int icon) { PlayerObject::createRobot(icon); });
+
+        sdi::applyAnimatedIcon(this, m_robotSprite, m_robotBatchNode, IconType::Robot, target, m_isRobot, [this](int icon) {
+            PlayerObject::createRobot(icon);
+        });
     }
 
     void hideStaticIconInAnimatedMode() {
@@ -360,6 +404,7 @@ class $modify(MyPlayerObject, PlayerObject) {
         if (slot && enable && m_isSpider) {
             sdi -> setPlayerColors(this, *slot);
             sdi -> setPlayerGlow(this, *slot);
+
             hideStaticIconInAnimatedMode();
         }
     }
@@ -388,8 +433,11 @@ class $modify(MyPlayerObject, PlayerObject) {
         }
 
         auto sdi = SDIHelper::get();
+
         enableCustomGlowColor(GameManager::get() -> colorForIdx(sdi -> playerPalette(this, *slot).glowColor));
+
         PlayerObject::updateGlowColor();
+
         // GD also sets the regular streak color while recalculating glow.
         if (*slot || sdi -> dualState.kitsSwapped()) {
             sdi -> updateNormalStreakColor(this, *slot);

@@ -38,6 +38,7 @@ namespace {
         void refresh(Mod *mod) {
             auto read = [mod](char const *key) {
                 matjson::Value value;
+
                 if (auto setting = mod -> getSetting(key)) {
                     setting -> save(value);
                 }
@@ -66,12 +67,14 @@ namespace {
                     auto channel = [&color](char const *key) {
                         return static_cast<GLubyte>(std::clamp(color[key].asInt().unwrapOr(255), int64_t{0}, int64_t{255}));
                     };
+
                     style.fixed = ccc3(channel("r"), channel("g"), channel("b"));
                 }
 
                 if (rgbConfig["enabled"].asBool().unwrapOr(false)) {
                     double speed = rgbConfig["speed"].asDouble().unwrapOr(1.);
                     double saturation = rgbConfig["saturation"].asDouble().unwrapOr(1.);
+
                     style.rgbSpeed = std::isfinite(speed) && speed > 0. ? speed : 1.;
                     style.saturation = std::isfinite(saturation) ? std::clamp(saturation, 0., 1.) : 1.;
                 }
@@ -99,6 +102,7 @@ std::optional<cocos2d::ccColor3B> sdi::compatibility::customWaveColor(bool kitP2
     }
 
     double phase = std::fmod(std::max(0., time) * style.rgbSpeed / 5., 1.);
+
     auto channel = [&style, phase](double offset) {
         double sector = std::fmod(phase * 6. + offset, 6.);
         double component = std::clamp(std::min(sector, 4. - sector), 0., 1.);

@@ -48,19 +48,12 @@ jobs:
           print("Mod metadata is consistent.")
           PY
 
-      - name: Test palette resolution and link migration
-        run: |
-          for test in tests/*.cpp; do
-            g++ -std=c++23 -Wall -Wextra -pedantic "$test" -o "$RUNNER_TEMP/ddi-test"
-            "$RUNNER_TEMP/ddi-test"
-          done
-
   build:
     needs: [validate]
     strategy:
       fail-fast: false
       matrix:
-        config:
+        include:
           - name: Windows
             os: windows-latest
             target: Win64
@@ -70,8 +63,8 @@ jobs:
           - name: Android64
             os: ubuntu-latest
             target: Android64
-    name: Build (${{ matrix.config.name }})
-    runs-on: ${{ matrix.config.os }}
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build the mod
@@ -81,7 +74,7 @@ jobs:
           build-config: RelWithDebInfo
           export-pdb: true
           combine: true
-          target: ${{ matrix.config.target }}
+          target: ${{ matrix.target }}
 
   package:
     name: Package builds

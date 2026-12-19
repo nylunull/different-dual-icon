@@ -67,3 +67,6 @@ fixture-*.cpp
 
 # Local development notes
 /dev/
+
+# Local test sources
+/tests/

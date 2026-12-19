@@ -1,6 +1,8 @@
 #include "Appearance.hpp"
 
+#define GEODE_DEFINE_EVENT_EXPORTS
 #include "DifferentDualIcon.hpp"
+#undef GEODE_DEFINE_EVENT_EXPORTS
 #include "IconSave.hpp"
 #include "../SDIHelper.hpp"
 #include "../core/KitStorage.hpp"
@@ -13,14 +15,34 @@ using namespace geode::prelude;
 
 namespace api = different_dual_icon::v1;
 namespace api2 = different_dual_icon::v2;
+namespace api3 = different_dual_icon::v3;
+namespace apiEvents = different_dual_icon::detail;
 
 namespace {
     constexpr auto selectionKey = "2pselected";
-    std::optional<api::Appearance> publishedAppearance;
+
+    std::optional<api3::State> publishedState;
+
     bool updateQueued = false;
 
     api::Player player(sdi::KitSlot slot) {
         return slot == sdi::KitSlot::P2 ? api::Player::P2 : api::Player::P1;
+    }
+
+    api2::Palette effectivePalette(sdi::KitSlot slot, std::optional<IconType> mode = std::nullopt) {
+        auto colors = sdi::kits::resolvePalette(slot, mode);
+
+        return {colors.primary, colors.secondary, colors.glowColor, colors.glow};
+    }
+
+    api3::State::ModePalettes modePalettes(sdi::KitSlot slot) {
+        api3::State::ModePalettes palettes{};
+
+        for (std::size_t i = 0; i < palettes.size(); ++i) {
+            palettes[i] = effectivePalette(slot, static_cast<IconType>(i));
+        }
+
+        return palettes;
     }
 
     api::Kit effectiveKit(sdi::KitSlot slot) {
@@ -70,6 +92,7 @@ void sdi::appearance::queueUpdate() {
 
         auto layer = GJBaseGameLayer::get();
         auto const &dual = SDIHelper::get() -> dualState;
+
         api::Appearance snapshot{
             .garageSelection = Mod::get() -> getSavedValue<bool>(selectionKey, false) ? api::Player::P2 : api::Player::P1,
             .p1 = effectiveKit(sdi::KitSlot::P1),
@@ -79,22 +102,45 @@ void sdi::appearance::queueUpdate() {
             .dualActive = layer && layer -> m_gameState.m_isDualMode,
         };
 
-        if (publishedAppearance == snapshot) {
+        api3::State state{
+            .appearance = snapshot,
+            .p1Palettes = modePalettes(sdi::KitSlot::P1),
+            .p2Palettes = modePalettes(sdi::KitSlot::P2),
+        };
+
+        if (publishedState == state) {
             return;
         }
-        publishedAppearance = snapshot;
-        api::appearanceChanged().send(snapshot);
+
+        bool appearanceChanged = !publishedState || publishedState -> appearance != state.appearance;
+        publishedState = state;
+
+        if (appearanceChanged) {
+            api::appearanceChanged().send(state.appearance);
+        }
+
+        api3::StateChangedEvent{}.send(state);
     });
 }
 
+geode::Result<api3::State> api3::readState() {
+    if (!publishedState) {
+        sdi::appearance::queueUpdate();
+        return geode::Err("Different Dual Icon has not published its first appearance state");
+    }
+
+    return geode::Ok(*publishedState);
+}
+
 $on_mod(Loaded) {
-    Dispatch<api::Appearance &>("nylunull.different_dual_icon/read-appearance-v1").listen([](api::Appearance &result) {
-        if (!publishedAppearance) {
+    Dispatch<api::Appearance &>(apiEvents::readAppearanceEvent).listen([](api::Appearance &result) {
+        if (!publishedState) {
             sdi::appearance::queueUpdate();
 
             return ListenerResult::Propagate;
         }
-        result = *publishedAppearance;
+
+        result = publishedState -> appearance;
 
         return ListenerResult::Stop;
     }).leak();
@@ -104,7 +150,7 @@ $on_mod(Loaded) {
         api2::palettesChanged().send();
     }).leak();
 
-    Dispatch<api2::Player, api2::Mode, api2::Palette &>("nylunull.different_dual_icon/palette-v2").listen([](api2::Player player, api2::Mode mode, api2::Palette &result) {
+    Dispatch<api2::Player, api2::Mode, api2::Palette &>(apiEvents::readPaletteEvent).listen([](api2::Player player, api2::Mode mode, api2::Palette &result) {
         if (player != api2::Player::P1 && player != api2::Player::P2) {
             return ListenerResult::Propagate;
         }
@@ -116,17 +162,16 @@ $on_mod(Loaded) {
         }
 
         auto slot = player == api2::Player::P2 ? sdi::KitSlot::P2 : sdi::KitSlot::P1;
-        auto palette = sdi::kits::resolvePalette(slot, type);
-        result = {palette.primary, palette.secondary, palette.glowColor, palette.glow};
+        result = effectivePalette(slot, type);
 
         return ListenerResult::Stop;
     }).leak();
 
     sdi::IconPresetApplied{}.listen(sdi::appearance::queueUpdate).leak();
 
-    Dispatch<bool, std::array<int, 4> &>("nylunull.different_dual_icon/palette-v1").listen([](bool secondPlayer, std::array<int, 4> &palette) {
-        auto kit = sdi::kits::loadEffective(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1);
-        palette = {kit.primary, kit.secondary, kit.resolvedGlowColor(), kit.glow};
+    Dispatch<bool, std::array<int, 4> &>(apiEvents::legacyPaletteEvent).listen([](bool secondPlayer, std::array<int, 4> &palette) {
+        auto colors = effectivePalette(secondPlayer ? sdi::KitSlot::P2 : sdi::KitSlot::P1);
+        palette = {colors.primary, colors.secondary, colors.glowColor, colors.glow};
 
         return ListenerResult::Stop;
     }).leak();

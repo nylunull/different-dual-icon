@@ -31,6 +31,7 @@ namespace {
         if (savedMode == generalPalette) {
             return std::nullopt;
         }
+
         if (savedMode >= 0 && savedMode < static_cast<int>(sdi::modeKeys.size())) {
             return static_cast<IconType>(savedMode);
         }
@@ -42,7 +43,9 @@ namespace {
         if (!cursor || !cursor -> getParent() || !swatch) {
             return;
         }
+
         auto worldCenter = swatch -> convertToWorldSpace(swatch -> getContentSize() / 2.f);
+
         cursor -> setPosition(cursor -> getParent() -> convertToNodeSpace(worldCenter));
     }
 
@@ -62,18 +65,26 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
     struct Fields {
         bool ready = false;
+
         std::optional<IconType> mode;
+
         IconType vehicle = IconType::Ship;
+
         std::optional<sdi::KitSlot> player;
+
         CCNode *editor = nullptr;
+
         std::array<Button *, 2> playerButtons{};
         std::array<CCLabelBMFont *, 2> playerLabels{};
         std::array<Button *, 8> previewButtons{};
+
         SelectionCorners *selection = nullptr;
+
         Button *general = nullptr;
         CCLabelBMFont *generalLabel = nullptr;
         CCSize selectionSize{};
         Ref<CCLabelBMFont> m_pLabel;
+
         std::array<CCMenuItemSpriteExtra *, 3> linkButtons{};
         geode::comm::ListenerHandle linkListener;
     };
@@ -111,10 +122,12 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         if (!editingMode()) {
             return;
         }
+
         auto slot = activeSlot();
         auto palettes = sdi::kits::modePalettes(slot);
         auto &palette = palettes[*sdi::kits::modeIndex(*m_fields -> mode)];
         auto updated = palette;
+
         change(updated);
 
         if (updated == palette) {
@@ -122,6 +135,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         }
 
         palette = updated;
+
         sdi::kits::saveModePalettes(slot, palettes);
         sdi::kits::AppearanceChanged{}.send();
     }
@@ -161,6 +175,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         if (!m_playerObjects || index >= m_playerObjects -> count()) {
             return nullptr;
         }
+
         return typeinfo_cast<SimplePlayer *>(m_playerObjects -> objectAtIndex(index));
     }
 
@@ -170,6 +185,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
     void reloadPreviewFrames() {
         auto kit = sdi::kits::loadEffective(activeSlot());
+
         for (size_t i = 0; i < iconTypes.size(); ++i) {
             if (auto icon = nativePreview(i)) {
                 auto type = previewMode(i);
@@ -209,6 +225,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         auto first = previewCenter(cube);
         float step = previewCenter(ship).x - first.x;
         float cellWidth = std::clamp(step * .94f, 24.f, 49.f);
+
         m_fields -> selectionSize = CCSize{cellWidth, 44.f};
         for (size_t i = 0; i < iconTypes.size(); ++i) {
             auto icon = nativePreview(i);
@@ -254,15 +271,18 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         auto edge = m_mainLayer -> convertToNodeSpace(primary -> convertToWorldSpace({0.f, primary -> getContentHeight() / 2.f}));
 
         auto toolbar = CCNode::create();
+
         toolbar -> setID("palette-toolbar"_spr);
 
         float start = first.x - cellWidth / 2.f + 18.f;
-        toolbar -> setPosition({start, edge.y});
 
+        toolbar -> setPosition({start, edge.y});
         toolbar -> setScale(std::clamp((edge.x - start - 8.f) / 123.f, .62f, 1.f));
+
         editor -> addChild(toolbar);
 
         auto track = chip({65.f, 22.f}, {57, 57, 61});
+
         if (track) {
             track -> setPosition({32.5f, 0.f});
             toolbar -> addChild(track);
@@ -271,9 +291,11 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         for (size_t i = 0; i < 2; ++i) {
             auto slot = i == 0 ? sdi::KitSlot::P1 : sdi::KitSlot::P2;
             auto button = textButton(toolbar, {17.f + static_cast<float>(i) * 31.f, 0.f}, {29.f, 18.f}, i == 0 ? "P1" : "P2", [this, slot](auto) { selectPlayer(slot); }, &m_fields -> playerLabels[i]);
+
             if (button) {
                 button -> setID(i == 0 ? "palette-player-1"_spr : "palette-player-2"_spr);
             }
+
             m_fields -> playerButtons[i] = button;
         }
 
@@ -311,6 +333,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             }
 
             auto scope = scopeMode();
+
             bool showSelection = false;
 
             for (size_t i = 0; scope && m_fields -> selection && i < iconTypes.size(); ++i) {
@@ -325,6 +348,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             if (m_fields -> selection) {
                 m_fields -> selection -> setActive(showSelection);
             }
+
             styleSegment(m_fields -> general, m_fields -> generalLabel, !scope);
         }
 
@@ -337,6 +361,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
         if (m_glowToggler) {
             m_glowToggler -> toggle(!palette.glow);
         }
+
         toggleGlowItems(palette.glow);
         updateColorMode(m_colorMode);
         updateIconColors();
@@ -405,12 +430,16 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
         if (auto cursor = colorCursor(0)) {
             auto label = CCLabelBMFont::create(secondPlayer ? "P2" : "P1", "bigFont.fnt");
+
             m_fields -> m_pLabel = label;
+
             label -> setScale(0.3f);
             label -> setAnchorPoint({secondPlayer ? 1.f : 0.f, 1.f});
             label -> setColor(secondPlayer ? ccc3(0, 255, 255) : ccc3(255, 255, 0));
             label -> setID("player-label"_spr);
+
             cursor -> addChild(label);
+
             label -> setPosition({secondPlayer ? cursor -> getContentWidth() - 2.5f : 2.5f, cursor -> getContentHeight() - 1.f});
         }
 
@@ -422,13 +451,16 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
                     continue;
                 }
                 auto link = CCMenuItemSpriteExtra::create(sprite, this, menu_selector(MyCharacterColorPage::unlinkColor));
+
                 link -> setID(fmt::format("{}/unlink-color-{}", Mod::get() -> getID(), i));
                 link -> setTag(i);
+
                 m_buttonMenu -> addChild(link, 10);
                 m_fields -> linkButtons[i] = link;
             }
             refreshLinks();
         }
+
         m_fields -> ready = true;
 
         if (secondPlayer || sdi::kits::modeColorsEnabled()) {
@@ -473,7 +505,9 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
 
         if ((activeSlot() == sdi::KitSlot::P2 || editingMode()) && m_colorButtons) {
             auto palette = sdi::kits::resolvePalette(activeSlot(), scopeMode());
+
             const std::array indices{palette.primary, palette.secondary, palette.glowColor};
+
             for (auto [id, sprite] : CCDictionaryExt<intptr_t, ColorChannelSprite *>(m_colorButtons)) {
                 for (size_t i = 0; i < indices.size(); ++i) {
                     if (id == indices[i] && sprite) {
@@ -507,6 +541,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
                 if (m_delegate) {
                     m_delegate -> showUnlockPopup(value, type);
                 }
+
                 return;
             }
 
@@ -517,25 +552,26 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             return;
         }
 
-        UnlockType ut;
+        UnlockType unlocktype;
         auto GM = GameManager::get();
 
         switch (m_colorMode) {
-        case 0:
-            ut = UnlockType::Col1;
-            break;
-        default:
-            ut = UnlockType::Col2;
-            break;
+            case 0:
+                unlocktype = UnlockType::Col1;
+                break;
+            default:
+                unlocktype = UnlockType::Col2;
+                break;
         }
 
         if (m_colorMode >= 0 && m_colorMode <= 2 && activeSlot() == sdi::KitSlot::P2) {
-            if (!GM -> isColorUnlocked(sender -> getTag(), ut)) {
+            if (!GM -> isColorUnlocked(sender -> getTag(), unlocktype)) {
                 if (m_delegate) {
-                    m_delegate -> showUnlockPopup(sender -> getTag(), ut);
+                    m_delegate -> showUnlockPopup(sender -> getTag(), unlocktype);
                 }
                 return;
             }
+
             static constexpr auto fields = {sdi::kits::primary, sdi::kits::secondary, sdi::kits::glowColor};
             auto const &field = fields.begin()[m_colorMode];
 
@@ -543,7 +579,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
                 centerCursor(colorCursor(m_colorMode), typeinfo_cast<CCNode *>(sender));
                 sdi::kits::write(sdi::KitSlot::P2, field, sender -> getTag());
             } else if (m_delegate) {
-                m_delegate -> showUnlockPopup(sender -> getTag(), ut);
+                m_delegate -> showUnlockPopup(sender -> getTag(), unlocktype);
             }
 
             updateIconColors();
@@ -575,6 +611,7 @@ class $modify(MyCharacterColorPage, CharacterColorPage) {
             if (sdi::kits::isLinked(sdi::kits::Link::Glow)) {
                 return;
             }
+
             sdi::kits::write(sdi::KitSlot::P2, sdi::kits::glow, static_cast<CCMenuItemToggler *>(sender) -> isOn());
             updateIconColors();
         } else {

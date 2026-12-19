@@ -24,6 +24,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
 
         auto p1 = m_player1;
         auto p2 = m_player2;
+
         // Leaving dual removes P2's emitters. Reattach only emitters that
         // the game installed for P1, preserving the render layer and order.
         auto attach = [](CCParticleSystemQuad *source, CCParticleSystemQuad *target) {
@@ -31,6 +32,7 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
                 source -> getParent() -> addChild(target, source -> getZOrder());
             }
         };
+
         attach(p1 -> m_playerGroundParticles, p2 -> m_playerGroundParticles);
         attach(p1 -> m_vehicleGroundParticles, p2 -> m_vehicleGroundParticles);
         attach(p1 -> m_trailingParticles, p2 -> m_trailingParticles);
@@ -57,13 +59,18 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
         if (!this -> m_isPracticeMode) {
             SDIHelper::get() -> dualState.setKitsSwapped(false);
         }
+
         GJBaseGameLayer::resetPlayer();
+
         auto sdi = SDIHelper::get();
+
         sdi -> setPlayerAppearance(this -> m_player1, false);
         sdi -> setPlayerAppearance(this -> m_player2, true);
+
         // The reset can keep the streak node from the previous kit.
         sdi -> setupNormalStreak(m_player1, false);
         sdi -> setupNormalStreak(m_player2, true);
+
         restoreDualEffects();
         SDIHelper::repairGhostTrail(m_player1);
 
@@ -75,11 +82,15 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
 
     bool init() {
         auto sdi = SDIHelper::get();
+
         sdi -> dualState.reset();
         sdi -> m_p1ShipFire = nullptr;
         sdi -> m_p2ShipFire = nullptr;
+
         m_fields -> deathEffect = sdi -> getDeathEffect(true);
+
         sdi -> loadDeathTextures(m_fields -> deathEffect);
+
         sdi::appearance::queueUpdate();
 
         return GJBaseGameLayer::init();
@@ -87,10 +98,13 @@ class $modify(MyBaseGameLayer, GJBaseGameLayer) {
 
     void onExit() {
         GJBaseGameLayer::onExit();
+
         auto sdi = SDIHelper::get();
+
         sdi -> dualState.reset();
         sdi -> m_p1ShipFire = nullptr;
         sdi -> m_p2ShipFire = nullptr;
+
         sdi::appearance::queueUpdate();
     }
 

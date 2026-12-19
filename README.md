@@ -24,9 +24,9 @@ The fork has its own Geode ID and saved data. Kits from Separate Dual Icons are 
 ![Dual Icon Tools with the P1 and P2 previews and kit management controls](imgs/dualicontools.png)
 
 - Click either preview to set the active player and the copy direction. When you close the panel, the garage shows that player's icon and opens its page if the icon is in the native selector.
-- Copy a full kit or just its icons, colors and glow, or effects. Each copy asks for confirmation before replacing the destination's saved values.
+- Under **Danger Zone**, use **Copy Entire P1 Kit to P2** to copy all nine icon modes, palettes, glow and effects in one action. It clears P2 links so the copy can be edited independently. Use the copy section for individual categories or the reverse direction.
 - Use the circular button between the previews to swap the saved kits. Use **Undo** in the bottom-right corner to recover earlier kit states from the current garage visit.
-- Use **Shared Appearance** to link P2's icons, colors, glow or effects to P1. Turning a link off restores P2's own choice.
+- Use **Link Entire Kit** under **Danger Zone** to make P2 follow P1 across all nine modes and effects. Use **Shared Appearance** to link individual categories. Turning a link off restores P2's saved choice.
 
 ## Mod settings
 
@@ -48,45 +48,42 @@ Linked P2 channels use P1's palette for the same mode. Turning the setting off a
 
 - **Icon Save 1.1.3** can store both kits and their per-mode palettes. Older presets keep existing per-mode choices. Presets with only P1 data leave P2 as it is.
 - **Custom Wave Trail** controls the trail for each player with a fixed color or RGB override enabled. Without an override, the trail follows the player's kit and Geometry Dash's **Switch Wave Trail Color** option.
-
-The Windows compatibility checks for this port covered **Globed 2.3.1**, **Mega Hack 9.3.0**, **Icon Save 1.1.3**, and **Custom Wave Trail**.
-
-- **Icon Gradients 1.3.13** was verified with a local patch in its editor and in gameplay. The official version needs to recognize `nylunull.different_dual_icon` and read P2's effective kit.
-- **More Icons 3.0.2** needs to recognize the fork when reading and writing the dual selection. Testing it alongside Icon Gradients reproduced cursor and rendering conflicts.
-- The reviewed **Chroma Icons 4.7.0** build targets Geometry Dash 2.2081 and looks for the original mod ID. Integration requires a build for 2.2091 that recognizes the fork.
-
-Record the exact game, Geode and mod versions when reporting a conflict.
+- **Icon Gradients 1.3.13** needs to recognize `nylunull.different_dual_icon` and read P2's effective kit.
+- **More Icons 3.0.2** has an experimental adapter for custom P2 vehicle selections. It uses More Icons' public rendering API and keeps P2's references in Different Dual Icon.
+- **Better Icon Randomizer 1.5.8** with **Icon Randomizer API 3.0.2** and **Icon Steal 1.2.0** have experimental support for applying recognized actions to both kits.
 
 ## Read-only appearance API
 
-The Geode package includes [`DifferentDualIcon.hpp`](include/DifferentDualIcon.hpp). Declare `nylunull.different_dual_icon` as a Geode dependency and build against a package that includes this header. An optional dependency lets the consumer load by itself. [Geode dependency guide](https://github.com/geode-sdk/docs/blob/main/mods/dependencies.md)
+The Geode package includes [`DifferentDualIcon.hpp`](include/DifferentDualIcon.hpp). Declare `nylunull.different_dual_icon` as a Geode dependency and build against a package that includes this header. Use an optional dependency if the consumer can run on its own. The API uses Geode's event export for reads and a typed event for notifications. [Geode dependency guide](https://github.com/geode-sdk/docs/blob/main/mods/dependencies.md#optional-dependencies) - [Geode events guide](https://github.com/geode-sdk/docs/blob/main/tutorials/events.md)
 
 ```cpp
 #include <Geode/loader/Log.hpp>
 #include <nylunull.different_dual_icon/DifferentDualIcon.hpp>
 
-namespace ddi = different_dual_icon::v1;
+namespace ddi = different_dual_icon::v3;
+
+void updatePreview(ddi::State const& state) {
+    auto const& kit = state.appearance.gameplayKitFor(ddi::Player::P1);
+
+    if (auto palette = state.gameplayPaletteFor(ddi::Player::P1, ddi::Mode::Cube)) {
+        geode::log::debug("P1 cube: {}, primary color: {}", kit.cube, palette->primary);
+    }
+}
 
 // Store the returned handle for as long as the receiving object lives.
 geode::ListenerHandle observeAppearance() {
-    if (auto state = ddi::readAppearance()) {
-        auto const& selectedKit = state->kitFor(state->garageSelection);
-        geode::log::debug("Garage selection cube: {}", selectedKit.cube);
+    if (auto state = ddi::readState(); state.isOk()) {
+        updatePreview(state.unwrap());
     }
 
-    return ddi::appearanceChanged().listen([](ddi::Appearance const& state) {
-        auto const& p1InGame = state.gameplayKitFor(ddi::Player::P1);
-        geode::log::debug("P1 cube in game: {}", p1InGame.cube);
-    });
+    return ddi::StateChangedEvent{}.listen(updatePreview);
 }
 ```
 
-- `p1` and `p2` expose the effective kits after palette and glow links are applied. Each kit contains the nine icon IDs, three palette indices, glow state, trail, ship fire, death effect, and the death explosion flag.
-- `garageSelection` is the last player selected in the garage. Opening the garage selects P1. `p1Assignment` and `p2Assignment` map the local gameplay players to their kits, including an active swap after exiting dual. `dualActive` reports whether both local players are currently in dual mode.
-- Read and subscribe on the game thread. Changes from garage actions, presets, linking settings, and dual transitions are published together after the action completes. Repeated snapshots are suppressed. Each successful read returns a copy of the latest published snapshot. An empty result means the API is unavailable or has yet to publish its first snapshot. Copy a snapshot received by the listener if you need it after the callback.
-- The API reports kit settings and assignments. Level effects and visual overrides from other mods are outside the snapshot.
-
-For a specific mode, call `different_dual_icon::v2::readPalette(Player, Mode)` on the game thread and use `palettesChanged()` to refresh a preview after editing settings, links or palettes. The player argument identifies the saved kit. Use the assignments from the v1 snapshot to choose the kit during gameplay. The returned glow color has already resolved automatic matching to the secondary color. The v1 snapshot and `palette-v1` retain their general-palette semantics.
+- A v3 snapshot contains both effective kits, garage selection, local gameplay assignments, dual state and the nine resolved palettes for each kit. Use `paletteFor` for a saved kit and `gameplayPaletteFor` for the kit currently assigned to a local player. Invalid players and modes return an empty palette.
+- Read and subscribe on the game thread. A snapshot is published after the action finishes, including edits that only change a mode palette. Equal snapshots are suppressed. `readState()` returns a copy or a Geode error if the provider is unavailable or has yet to publish its first state. Copy snapshots received by a listener if you need them after the callback.
+- The snapshot reports Different Dual Icon settings and assignments. Level effects and visual overrides from other mods are outside the API.
+- Existing v1 appearance and v2 palette reads and events remain available. The v1 snapshot and the legacy `palette-v1` event continue to report general colors. Use v3 for new consumers that need appearance and palettes together. Future additions can reuse the same models and publisher. Any change to an existing payload layout or event signature needs a new version.
 
 ## Build from source
 

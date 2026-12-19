@@ -14,7 +14,7 @@ body:
     id: versions
     attributes:
       label: Game, Geode, and mod versions
-      placeholder: "GD 2.2091, Geode 6.1.0, Different Dual Icon 1.0.0"
+      placeholder: "For example: 'GD 2.2091, Geode 6.1.0, Different Dual Icon 1.0.0'"
     validations:
       required: true
   - type: textarea

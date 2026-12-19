@@ -39,6 +39,7 @@ class $modify(PlayLayer) {
 
         // Restoring the checkpoint can toggle native dual mode.
         bool allowExitSwap = std::exchange(sdi -> dualState.allowExitSwap, false);
+
         sdi -> dualState.setKitsSwapped(swapped);
         PlayLayer::loadFromCheckpoint(checkpoint);
         sdi -> dualState.setKitsSwapped(swapped);
@@ -52,7 +53,9 @@ class $modify(PlayLayer) {
     void resetLevel() {
         auto sdi = SDIHelper::get();
         auto &state = sdi -> dualState;
+
         bool allowExitSwap = std::exchange(state.allowExitSwap, false);
+
         state.setKitsSwapped(false);
         m_fields -> loadedCheckpoint = false;
         PlayLayer::resetLevel();
@@ -88,6 +91,7 @@ class $modify(PlayLayer) {
 
         auto sdi = SDIHelper::get();
         bool shouldSwap = std::exchange(sdi -> dualState.allowExitSwap, false);
+
         PlayLayer::destroyPlayer(player, object);
         sdi -> dualState.allowExitSwap = shouldSwap;
     }

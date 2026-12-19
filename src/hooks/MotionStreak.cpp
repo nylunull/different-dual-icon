@@ -12,6 +12,7 @@ class $modify(SDINormalStreak, CCMotionStreak) {
         if (m_bStroke) {
             if (auto layer = GJBaseGameLayer::get()) {
                 auto sdi = SDIHelper::get();
+
                 bool swapped = sdi -> dualState.kitsSwapped();
                 auto player = layer -> m_player2;
 

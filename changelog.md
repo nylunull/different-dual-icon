@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.3.0 - 2026-12-19
+
+### Added
+
+- Add experimental More Icons 3.0.2 support for separate P2 custom icons, including garage selection, previews, gameplay, profiles and kit storage.
+- Apply Better Icon Randomizer 1.5.8 selections with Icon Randomizer API 3.0.2, and Icon Steal 1.2.0 Copy Icons / Copy Plus actions, to both kits.
+- Add whole-kit copy and link controls to Dual Icon Tools for the icon modes and related kit settings.
+- Expose the read-only v3 appearance API with both effective kits, gameplay assignments, dual state and resolved per-mode palettes. Keep the existing v1 and v2 APIs available.
+
+### Changed
+
+- Extend Icon Save 1.1.3 paired presets to preserve both kits, More Icons selections and per-mode palettes. Older P1-only presets leave P2 unchanged.
+- Update the compatibility guide and API examples for the new integrations and v3 state.
+- Remove the test-source step from CI and exclude the test files from the repository.
+
+### Fixed
+
+- Keep More Icons Robot and Spider rendering stable by avoiding redundant rebinding and waiting until the required sprite parts and frames are ready.
+- Fix CI build jobs that displayed the unresolved matrix expression instead of the platform name.
+
 ## v1.2.3 - 2026-12-18
 
 ### Fixed

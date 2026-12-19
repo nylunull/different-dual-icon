@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.3.1 - 2026-12-19
+
+### Fixed
+
+- Make the Danger Zone whole-kit copy follow the active player. With P2 active, the label and confirmation show P2 to P1, and the action copies P2's saved kit to P1.
+
 ## v1.3.0 - 2026-12-19
 
 ### Added

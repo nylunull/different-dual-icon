@@ -164,14 +164,17 @@ namespace sdi::ui::tools {
         auto centerY = dangerRowHeight / 2.f;
         auto copy = addRow(top, dangerRowHeight, 65);
         auto width = copy -> getContentWidth();
-        auto copyTitle = label(copy, "Copy Entire P1 Kit to P2", {14.f, centerY}, 0.35f, true);
+        auto source = m_copySource;
+        auto fromP1 = source == KitSlot::P1;
+        auto title = fromP1 ? "Copy Entire P1 Kit to P2" : "Copy Entire P2 Kit to P1";
+        auto copyTitle = label(copy, title, {14.f, centerY}, 0.35f, true);
 
         copyTitle -> limitLabelWidth(width - 130.f, 0.35f, 0.24f);
 
-        infoButton(copy, {width - 94.f, centerY}, "copy-entire-kit-info", "Copy Entire P1 Kit to P2",
-            "Replaces P2's saved icons in all nine modes, colors, glow and effects with P1's. Turns off P2 links so you can edit P2 separately afterwards. You will be asked to confirm.");
+        infoButton(copy, {width - 94.f, centerY}, "copy-entire-kit-info", title, fromP1 ? "Replaces P2's saved icons in all nine modes, colors, glow and effects with P1's. Turns off P2 links so you can edit P2 separately afterwards. You will be asked to confirm." : "Replaces P1's saved icons in all nine modes, colors, glow and effects with P2's saved values. P2's active links stay enabled. You will be asked to confirm.");
+
         actionButton(copy, "Copy", nullptr, {width - 48.f, centerY}, optionButtonSize, GeodeButtonSprite::Delete,
-            "copy-entire-p1-kit", [](auto) { requestCopy(KitSlot::P1, kits::Category::All); }, true);
+            "copy-entire-p1-kit", [source](auto) { requestCopy(source, kits::Category::All); }, true);
 
         top -= dangerRowGap;
 

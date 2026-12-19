@@ -24,7 +24,7 @@ The fork has its own Geode ID and saved data. Kits from Separate Dual Icons are 
 ![Dual Icon Tools with the P1 and P2 previews and kit management controls](imgs/dualicontools.png)
 
 - Click either preview to set the active player and the copy direction. When you close the panel, the garage shows that player's icon and opens its page if the icon is in the native selector.
-- Under **Danger Zone**, use **Copy Entire P1 Kit to P2** to copy all nine icon modes, palettes, glow and effects in one action. It clears P2 links so the copy can be edited independently. Use the copy section for individual categories or the reverse direction.
+- Under **Danger Zone**, use **Copy Entire P1 Kit to P2** or **Copy Entire P2 Kit to P1** to copy all nine icon modes, palettes, glow and effects from the active player. Copying from P1 to P2 clears P2 links so the copy can be edited independently. Use the copy section for individual categories.
 - Use the circular button between the previews to swap the saved kits. Use **Undo** in the bottom-right corner to recover earlier kit states from the current garage visit.
 - Use **Link Entire Kit** under **Danger Zone** to make P2 follow P1 across all nine modes and effects. Use **Shared Appearance** to link individual categories. Turning a link off restores P2's saved choice.
 
